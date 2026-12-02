@@ -54,7 +54,18 @@ int zsignMultipleProfiles(
     void(^ _Nullable completionHandler)(BOOL success)
 );
 
+// Separate iOS signing entry point.
+// Every app component requires a compatible profile.
+int zsignIOSWithProfiles(
+    NSString * _Nonnull app,
+    NSArray<NSString *> * _Nonnull provisionPaths,
+    NSString * _Nonnull key,
+    NSString * _Nonnull password,
+    void(^ _Nullable completionHandler)(BOOL success)
+);
+
 int checkCert(
+
 	NSString *prov,
 	NSString *key,
 	NSString *pass,

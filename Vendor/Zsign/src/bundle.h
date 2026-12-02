@@ -10,7 +10,6 @@ class ZBundle
 {
 public:
 	ZBundle();
-
 public:
 	bool SignFolder(ZSignAsset* pSignAsset,
 					const string& strFolder,

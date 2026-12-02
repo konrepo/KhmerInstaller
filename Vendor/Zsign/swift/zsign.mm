@@ -1806,7 +1806,106 @@ int zsignMultipleProfiles(
     return success ? 0 : -1;
 }
 
+// KI_IOS_MULTIPROFILE_BRIDGE
+// Independent iOS signing path.
+// All app components require compatible provisioning profiles.
+int zsignIOSWithProfiles(
+    NSString *app,
+    NSArray<NSString *> *provisionPaths,
+    NSString *key,
+    NSString *password,
+    void(^completionHandler)(BOOL success)
+) {
+    bool success = false;
+
+    do {
+        if (app == nil ||
+            key == nil ||
+            password == nil ||
+            provisionPaths == nil ||
+            provisionPaths.count == 0) {
+            break;
+        }
+
+        const string appPath = [app UTF8String];
+        const string keyPath = [key UTF8String];
+        const string keyPassword = [password UTF8String];
+
+        if (!ZFile::IsFileExists(appPath.c_str()) ||
+            !ZFile::IsFileExists(keyPath.c_str())) {
+            break;
+        }
+
+        // Keep all signing assets alive until SignFolder completes.
+        std::list<ZSignAsset> assets;
+        bool allAssetsInitialized = true;
+
+        for (NSString *profilePath in provisionPaths) {
+            if (![profilePath isKindOfClass:[NSString class]] ||
+                profilePath.length == 0) {
+                allAssetsInitialized = false;
+                break;
+            }
+
+            const string path = [profilePath UTF8String];
+
+            if (!ZFile::IsFileExists(path.c_str())) {
+                allAssetsInitialized = false;
+                break;
+            }
+
+            assets.emplace_back();
+
+            if (!assets.back().Init(
+                "",
+                keyPath,
+                path,
+                "",
+                keyPassword,
+                false,
+                true,
+                false
+            )) {
+                assets.pop_back();
+                allAssetsInitialized = false;
+                break;
+            }
+        }
+
+        if (!allAssetsInitialized ||
+            assets.size() != provisionPaths.count) {
+            break;
+        }
+
+        ZBundle bundle;
+
+        const vector<string> emptyDylibs;
+
+        success = bundle.SignFolder(
+            &assets,
+            appPath,
+            "",
+            "",
+            "",
+            emptyDylibs,
+            emptyDylibs,
+            true,
+            false,
+            false,
+            false
+        );
+
+    } while (false);
+
+    if (completionHandler != nil) {
+        completionHandler(success);
+    }
+
+    return success ? 0 : -1;
+}
+
 int checkCert(
+
 	NSString *prov,
 	NSString *key,
 	NSString *pass,

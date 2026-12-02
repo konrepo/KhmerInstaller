@@ -326,6 +326,112 @@ final class CertificateVault {
         }
     }
 
+    // Removes one additional provisioning profile without affecting
+    // the certificate, primary profile, or Keychain password.
+    func deleteAdditionalProfile(
+        _ filename: String,
+        from record: SigningCertificateRecord
+    ) throws {
+        var records = try loadRecords()
+
+        guard let index = records.firstIndex(where: {
+            $0.id == record.id
+        }) else {
+            throw CertificateVaultError.recordNotFound
+        }
+
+        guard records[index].additionalProfileFilenames.contains(filename),
+              !filename.isEmpty,
+              filename == URL(fileURLWithPath: filename).lastPathComponent,
+              !filename.contains("/"),
+              !filename.contains("\\"),
+              filename != ".",
+              filename != ".." else {
+            throw CertificateVaultError.invalidData
+        }
+
+        let source = fileURL(for: filename)
+
+        guard let values = try? source.resourceValues(
+            forKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+        ),
+        values.isRegularFile == true,
+        values.isSymbolicLink != true else {
+            throw CertificateVaultError.invalidData
+        }
+
+        let originalMetadata = try Data(contentsOf: metadataURL)
+
+        let quarantine = directory.appendingPathComponent(
+            ".profile-deletion-pending-" + UUID().uuidString,
+            isDirectory: true
+        )
+
+        try FileManager.default.createDirectory(
+            at: quarantine,
+            withIntermediateDirectories: false
+        )
+
+        let stagedURL = quarantine.appendingPathComponent(filename)
+        var staged = false
+        var metadataUpdated = false
+
+        do {
+            try FileManager.default.moveItem(
+                at: source,
+                to: stagedURL
+            )
+            staged = true
+
+            records[index].additionalProfileFilenames.removeAll {
+                $0 == filename
+            }
+
+            let encoded = try JSONEncoder().encode(records)
+
+            try encoded.write(
+                to: metadataURL,
+                options: [.atomic, .completeFileProtection]
+            )
+
+            metadataUpdated = true
+        } catch {
+            let originalError = error
+            var restorationFailed = false
+
+            if metadataUpdated {
+                do {
+                    try originalMetadata.write(
+                        to: metadataURL,
+                        options: [.atomic, .completeFileProtection]
+                    )
+                } catch {
+                    restorationFailed = true
+                }
+            }
+
+            if staged {
+                do {
+                    try FileManager.default.moveItem(
+                        at: stagedURL,
+                        to: source
+                    )
+                } catch {
+                    restorationFailed = true
+                }
+            }
+
+            if restorationFailed {
+                throw CertificateVaultError.deletionRecoveryRequired
+            }
+
+            try? FileManager.default.removeItem(at: quarantine)
+            throw originalError
+        }
+
+        try? FileManager.default.removeItem(at: quarantine)
+    }
+
     // KI_RECOVERABLE_CERTIFICATE_DELETE_V1
     // Stage files before updating metadata; delete Keychain password last.
     // A failure attempts to restore metadata and staged files.

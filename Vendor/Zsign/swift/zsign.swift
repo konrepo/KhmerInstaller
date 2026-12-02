@@ -118,7 +118,32 @@ public enum Zsign {
         ) == 0
     }
 
+	/// Separate iOS multi-profile signing entry point.
+	/// Requires compatible profiles for every app component.
+	static public func signIOSWithProfiles(
+		appPath: String,
+		provisionPaths: [String],
+		p12Path: String,
+		p12Password: String
+	) -> Bool {
+		guard !appPath.isEmpty,
+			  !provisionPaths.isEmpty,
+			  provisionPaths.allSatisfy({ !$0.isEmpty }),
+			  !p12Path.isEmpty else {
+			return false
+		}
+
+		return zsignIOSWithProfiles(
+			appPath,
+			provisionPaths,
+			p12Path,
+            p12Password,
+            nil
+		) == 0
+	}
+
 	/// Check revokage
+
 	/// - Parameters:
 	///   - provisionPath: Relative path to a provisioning file (i.e. `samara.mobileprovision`)
 	///   - p12Path: Relative path to a key file (i.e. `samara.p12`)

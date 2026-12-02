@@ -576,7 +576,8 @@ bool ZBundle::SignNode(jvalue& jvNode)
 
 				if (wildcardMatches == 0 &&
 					isRoot &&
-					!m_pSignAssets->empty()) {
+					!m_pSignAssets->empty() &&
+					!TARGET_OS_IOS) {
 					ZSignAsset* primaryAsset =
 						&m_pSignAssets->front();
 					const string teamPrefix =
