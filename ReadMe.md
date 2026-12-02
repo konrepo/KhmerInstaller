@@ -60,17 +60,10 @@ Sign the IPA using your own compatible credentials before installing it. See the
 
 The screenshots below show the existing tvOS workflow and may not reflect the latest interface.
 
-### Setup & Signing
-
 <p align="center">
-  <img src="Screenshots/Setup.png" width="850" alt="KhmerInstaller Setup and Signing">
+  <img src="Screenshots/Setup2.png" width="850" alt="KhmerInstaller Setup and Signing">
 </p>
 
-### Wireless Apple TV Installation
-
-<p align="center">
-  <img src="Screenshots/Installation.png" width="850" alt="KhmerInstaller Wireless Installation">
-</p>
 
 ## Tested Devices & Compatibility
 
