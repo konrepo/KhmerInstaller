@@ -6,6 +6,8 @@ struct TVOSAppsView: View {
     @EnvironmentObject private var ipaHandoff: TVOSIPAHandoff
 
     @State private var catalog: TVOSAppCatalog?
+    @StateObject private var sourceStore = TVOSSourceStore()
+    @State private var repositoryURL = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
     @StateObject private var downloader = TVOSAppDownloader()
@@ -15,7 +17,6 @@ struct TVOSAppsView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let catalog {
                     ScrollViewReader { proxy in
                         List {
                             if let downloadMessage {
@@ -25,6 +26,7 @@ struct TVOSAppsView: View {
                                 }
                             }
 
+                            if let catalog {
                             ForEach(catalog.apps) { app in
                                 TVOSAppRow(
                                     app: app,
@@ -45,12 +47,113 @@ struct TVOSAppsView: View {
                                 )
                                 .id(app.id)
                             }
+                            } else if isLoading {
+                                ProgressView("Loading tvOS Apps...")
+                            } else if let errorMessage {
+                                Text(errorMessage)
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            } else {
+                                Text("No built-in apps available.")
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Section("Add Repository") {
+                                TextField(
+                                    "https://example.com/apps.json",
+                                    text: $repositoryURL
+                                )
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+
+                                Button {
+                                    Task {
+                                        await sourceStore.addRepository(
+                                            repositoryURL
+                                        )
+
+                                        if sourceStore.errorMessage == nil {
+                                            repositoryURL = ""
+                                        }
+                                    }
+                                } label: {
+                                    Label(
+                                        "Add Repository",
+                                        systemImage: "plus.circle"
+                                    )
+                                }
+                                .disabled(
+                                    repositoryURL.trimmingCharacters(
+                                        in: .whitespacesAndNewlines
+                                    ).isEmpty || sourceStore.isLoading
+                                )
+                            }
+
+                            Section("Repositories") {
+                                if sourceStore.repositories.isEmpty {
+                                    Text("No repositories added yet.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    ForEach(sourceStore.repositories) { repository in
+                                        NavigationLink {
+                                            TVOSSourceAppsView(repository: repository)
+                                                .environmentObject(ipaHandoff)
+                                        } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                            Text(repository.name)
+                                                .font(.headline)
+
+                                            Text(repository.url)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2)
+
+                                            Text("\(repository.apps.count) apps")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        }
+                                        .swipeActions {
+                                            Button("Remove", role: .destructive) {
+                                                sourceStore.removeRepository(
+                                                    repository
+                                                )
+                                            }
+                                            .disabled(sourceStore.isLoading)
+                                        }
+                                    }
+
+                                    Button {
+                                        Task {
+                                            await sourceStore.refreshAll()
+                                        }
+                                    } label: {
+                                        Label(
+                                            "Refresh Repositories",
+                                            systemImage: "arrow.clockwise"
+                                        )
+                                    }
+                                    .disabled(sourceStore.isLoading)
+                                }
+
+                                if sourceStore.isLoading {
+                                    ProgressView("Loading repositories...")
+                                }
+
+                                if let error = sourceStore.errorMessage {
+                                    Text(error)
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                }
+                            }
 
                             Section {
                                 (Text("Disclaimer:")
                                     .bold()
                                     .foregroundColor(.red)
-                                + Text(" KhmerInstaller does not host, distribute, maintain, or endorse third-party applications. Download links and GitHub repositories are provided for reference only. Users are solely responsible for the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party applications. All rights belong to their respective developers.")
+                                + Text(" KhmerInstaller does not host, distribute, maintain, or endorse third-party applications or repositories. Download links and GitHub repositories are provided for reference only. Users are solely responsible for the repositories they add and the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party sources. All rights belong to their respective developers.")
                                     .foregroundColor(.secondary))
                                     .font(.system(size: 9))
                                     .foregroundStyle(.secondary)
@@ -69,20 +172,6 @@ struct TVOSAppsView: View {
                             proxy.scrollTo(appID, anchor: .center)
                         }
                     }
-                } else if isLoading {
-                    ProgressView("Loading tvOS Apps...")
-                } else if let errorMessage {
-                    ContentUnavailableView(
-                        "Unable to Load Apps",
-                        systemImage: "wifi.exclamationmark",
-                        description: Text(errorMessage)
-                    )
-                } else {
-                    ContentUnavailableView(
-                        "No Apps Available",
-                        systemImage: "appletv"
-                    )
-                }
             }
             .navigationTitle("tvOS Apps")
             .toolbar {
@@ -162,6 +251,132 @@ struct TVOSAppsView: View {
             catalog = try await TVOSCatalogService.load()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+
+private struct TVOSSourceAppsView: View {
+    @EnvironmentObject private var ipaHandoff: TVOSIPAHandoff
+    @StateObject private var downloader = TVOSAppDownloader()
+    @State private var downloadingAppID: String?
+    @State private var downloadError: String?
+
+    let repository: IOSSourceRepository
+
+    var body: some View {
+        List(repository.apps) { app in
+            VStack(alignment: .leading, spacing: 5) {
+                Text(app.name)
+                    .font(.headline)
+
+                Text(app.bundleIdentifier)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let version = app.version {
+                    Text("Version \(version)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let description = app.localizedDescription {
+                    Text(description)
+                        .font(.caption)
+                        .lineLimit(3)
+                }
+
+                Button {
+                    Task {
+                        await downloadApp(app)
+                    }
+                } label: {
+                    Label(
+                        downloadingAppID == app.id
+                            ? "Downloading..."
+                            : "Download IPA",
+                        systemImage: "arrow.down.circle"
+                    )
+                }
+                .disabled(downloader.isDownloading)
+
+                if downloadingAppID == app.id &&
+                    downloader.isDownloading {
+
+                    ProgressView(value: downloader.progress)
+
+                    Text(
+                        "\(Int(downloader.progress * 100))%"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                    Button("Cancel Download", role: .destructive) {
+                        downloader.cancel()
+                    }
+                }
+            }
+            .padding(.vertical, 5)
+        }
+        .navigationTitle(repository.name)
+        .alert(
+            "Download Error",
+            isPresented: Binding(
+                get: { downloadError != nil },
+                set: { if !$0 { downloadError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                downloadError = nil
+            }
+        } message: {
+            Text(downloadError ?? "")
+        }
+    }
+
+    @MainActor
+    private func downloadApp(_ app: IOSSourceApp) async {
+        guard !downloader.isDownloading,
+              downloadingAppID == nil else {
+            return
+        }
+
+        guard let url = URL(string: app.downloadURL),
+              url.scheme?.lowercased() == "https",
+              url.host != nil else {
+            downloadError = "Invalid HTTPS download URL."
+            return
+        }
+
+        downloadingAppID = app.id
+        downloadError = nil
+
+        defer {
+            downloadingAppID = nil
+        }
+
+        let variant = TVOSAppVariant(
+            id: app.id,
+            name: app.name,
+            fileName: "Application.ipa",
+            ipaURL: url
+        )
+
+        do {
+            let downloadedURL = try await downloader.download(
+                variant: variant
+            )
+
+            guard ipaHandoff.prepare(downloadedURL) else {
+                try? FileManager.default.removeItem(
+                    at: downloadedURL
+                )
+                throw TVOSDownloadError.invalidIPA
+            }
+        } catch is CancellationError {
+            // User canceled the download.
+        } catch {
+            downloadError = error.localizedDescription
         }
     }
 }

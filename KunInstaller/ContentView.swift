@@ -378,7 +378,7 @@ struct ContentView: View {
                     .environmentObject(ipaHandoff)
             }
             .tabItem {
-                Label("App Library", systemImage: "square.grid.2x2")
+                Label("Sources", systemImage: "square.grid.2x2")
             }
             .tag(2)
 

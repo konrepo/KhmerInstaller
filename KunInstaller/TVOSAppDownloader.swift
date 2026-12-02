@@ -6,6 +6,7 @@ enum TVOSDownloadError: LocalizedError {
     case invalidURL
     case invalidResponse
     case invalidIPA
+    case unsupportedPlatform
     case fileTooLarge
     case alreadyDownloading
 
@@ -17,6 +18,8 @@ enum TVOSDownloadError: LocalizedError {
             return "Unable to download the IPA."
         case .invalidIPA:
             return "The downloaded file is not a valid IPA archive."
+        case .unsupportedPlatform:
+            return "This application is not compatible with tvOS."
         case .fileTooLarge:
             return "The IPA exceeds the allowed download size."
         case .alreadyDownloading:
@@ -178,6 +181,13 @@ final class TVOSAppDownloader: ObservableObject {
                   !bundleID.isEmpty
             else {
                 throw TVOSDownloadError.invalidIPA
+            }
+
+            // KI_TVOS_DOWNLOAD_PLATFORM_VALIDATION
+            guard let platforms =
+                    inspected["supportedPlatforms"] as? [String],
+                  platforms.contains("AppleTVOS") else {
+                throw TVOSDownloadError.unsupportedPlatform
             }
 
             try Task.checkCancellation()

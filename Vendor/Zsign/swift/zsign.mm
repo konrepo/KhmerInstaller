@@ -474,6 +474,11 @@ NSDictionary<NSString *, id> * KIInspectIPA(NSString *ipaPath) {
         @"version": version,
         @"build": build,
         @"executable": executable,
+        @"supportedPlatforms":
+            [plist[@"CFBundleSupportedPlatforms"]
+                isKindOfClass:[NSArray class]]
+            ? plist[@"CFBundleSupportedPlatforms"]
+            : @[],
         @"entryCount": @(globalInfo.number_entry)
     };
 }

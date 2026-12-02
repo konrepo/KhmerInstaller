@@ -37,13 +37,9 @@ struct IOSSourcesView: View {
 
             Section("Repositories") {
                 if store.repositories.isEmpty {
-                    ContentUnavailableView(
-                        "No Repositories",
-                        systemImage: "square.stack",
-                        description: Text(
-                            "Add a repository URL to browse available iOS apps."
-                        )
-                    )
+                    Text("No repositories added yet")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 } else {
                     ForEach(store.repositories) { repository in
                         NavigationLink {
