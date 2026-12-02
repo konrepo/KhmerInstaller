@@ -4,12 +4,12 @@
   <h1>KhmerInstaller</h1>
 
   <p>
-    Sign tvOS IPA packages and install them wirelessly on Apple TV, directly from your iPhone.
+    Sign and install iOS IPA packages on-device, or sign and install tvOS apps wirelessly on Apple TV, directly from your iPhone.
   </p>
 
   <p>
     <img src="https://img.shields.io/badge/Platform-iOS-blue" alt="iOS">
-    <img src="https://img.shields.io/badge/Target-tvOS-blue" alt="tvOS">
+    <img src="https://img.shields.io/badge/Targets-iOS%20%7C%20tvOS-blue" alt="iOS and tvOS targets">
     <img src="https://img.shields.io/badge/iOS-18%2B-green" alt="iOS 18+">
     <img src="https://img.shields.io/badge/Installation-Wireless-brightgreen" alt="Wireless Installation">
     <a href="LICENSE">
@@ -23,15 +23,42 @@
 
 ## Features
 
+### iOS
+
+- On-device IPA signing and installation.
+- Import signing certificates and provisioning profiles.
+- Add, refresh, and remove third-party repositories in the Sources tab.
+- Download IPAs and open the Sign tab automatically.
+
+### tvOS
+
 - Wireless pairing and IPA installation on compatible Apple TV devices.
-- Import and re-sign tvOS IPA packages directly on an iPhone.
-- Certificate and provisioning profile management.
-- Signing credential and IPA validation.
-- Installation progress, status, and error reporting.
+- Built-in App Library and user-added repositories in the Sources tab.
+- IPA downloads with progress, cancellation, and platform validation.
+- **Remove Extension** option to remove app extensions before signing when they are not needed.
+
+### Shared Features
+
+- Platform selector with separate certificate and repository management for iOS and tvOS.
+- Multi-profile signing and wildcard provisioning support for compatible applications.
+- Original bundle identifiers preserved during supported signing workflows.
+- Signing credential and IPA validation, installation progress, and error reporting.
 - Automatic cleanup of temporary signing files and failed or cancelled operations.
-- No computer required for signing or installation once KhmerInstaller is installed.
+- No computer required for supported signing and installation workflows once KhmerInstaller is installed.
+
+## Download
+
+Download the unsigned IPA from [GitHub Releases](https://github.com/konrepo/KhmerInstaller/releases).
+
+| Version | Build | Requirements |
+|---|---|---|
+| 2.0 | 9 | iOS 18.0 or later |
+
+Sign the IPA using your own compatible credentials before installing it. See the signing instructions below.
 
 ## Screenshots
+
+The screenshots below show the existing tvOS workflow and may not reflect the latest interface.
 
 ### Setup & Signing
 
@@ -62,7 +89,7 @@ Other devices may work but have not been officially tested.
 - Mac with Xcode
 - iPhone running iOS 18.0 or later
 - Apple Developer account with the required capabilities
-- Compatible Apple TV
+- Compatible Apple TV (for tvOS installation)
 
 ### Build Instructions
 
@@ -149,19 +176,36 @@ Never upload certificates, private keys, or passwords to GitHub.
 Signing and signature verification have been tested. Installation
 and runtime behavior with other developer accounts remain unverified.
 
-### Signing tvOS IPAs
+### Signing Third-Party IPAs
 
-The signing credentials used for KhmerInstaller are separate from those required for tvOS IPAs.
+The credentials used to sign KhmerInstaller itself are separate from those imported for signing third-party applications. Use credentials appropriate for the target platform.
 
-A standard tvOS app may require one provisioning profile. Apps with extensions or additional signed targets may require additional matching profiles.
+For broad compatibility, particularly on tvOS, a universal wildcard provisioning profile (`TEAMID.*`) is recommended where supported. Apps requiring specific entitlements, App Groups, or extensions may need additional matching explicit profiles.
 
-## Wireless Installation
+A single compatible profile may cover multiple components when their identifiers and entitlements are authorized. The **Remove Extension** option can remove tvOS app extensions before signing, but disables their functionality, including Top Shelf. It does not resolve an incompatible main application profile.
+
+## Installation
+
+### iOS On-Device Installation
+
+1. Select **iOS** in KhmerInstaller.
+2. Import a compatible signing certificate and provisioning profile(s).
+3. Import an IPA or download one from a repository in **Sources**.
+4. Sign the IPA and follow the installation prompts.
+
+### Wireless Apple TV Installation
 
 1. Connect your iPhone and Apple TV to the same local network.
-2. Pair KhmerInstaller with your Apple TV.
+2. Select **tvOS** and pair KhmerInstaller with your Apple TV.
 3. Import the signing certificate and required provisioning profile(s).
-4. Select and sign a compatible tvOS IPA.
+4. Select a compatible IPA from Files or **Sources**, then sign it.
 5. Install the signed IPA wirelessly.
+
+## Sources & Repositories
+
+Both platforms support adding, refreshing, and removing HTTPS repositories using the supported AltStore-style JSON format. Repository lists are stored separately for iOS and tvOS. The tvOS Sources tab also retains the built-in App Library.
+
+Mixed-platform repositories may list incompatible applications. tvOS downloads are checked for declared platform compatibility before signing.
 
 ## Project Scope
 
@@ -190,4 +234,6 @@ KhmerInstaller is free and open-source. If you find it useful, consider supporti
 
 KhmerInstaller is an independent community project and is not affiliated with, endorsed by, or sponsored by Apple Inc.
 
-Use only IPA files and signing credentials that you are authorized to use.
+KhmerInstaller does not host, distribute, maintain, or endorse third-party applications or repositories. Users are responsible for the repositories they add and the applications they download or install. All rights belong to their respective developers.
+
+Use only IPA files and signing credentials that you are authorized to use. Application compatibility depends on signing credentials, entitlements, and provisioning profiles.
