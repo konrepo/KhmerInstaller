@@ -50,6 +50,9 @@ private:
 private:
 	bool GenerateCodeResources(const string& strFolder, jvalue& jvCodeRes);
 
+public:
+	bool m_bIOSProfileCompatibility = false;
+
 private:
 	bool			m_bForceSign;
 	bool			m_bWeakInject;

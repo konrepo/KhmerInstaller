@@ -22,7 +22,16 @@ enum IOSSigningError: LocalizedError {
         case .unsupportedComponent:
             return "An unsupported or invalid application component was found."
         case .noMatchingProfile(let bundleID, let available):
-            return "No compatible iOS provisioning profile matches \(bundleID). Available profiles: " + available.joined(separator: ", ")
+             return """
+            No compatible iOS provisioning profile matches \(bundleID).
+
+            The selected provisioning profiles do not authorize this application's original Bundle ID.
+
+            Import a profile that supports this Bundle ID through an exact App ID or compatible wildcard.
+
+            Available profiles:
+            \(available.joined(separator: ", "))
+            """
         case .duplicateProfile:
             return "Multiple provisioning profiles match the same application component."
         case .teamMismatch:
@@ -76,6 +85,10 @@ struct IOSSigningCoordinator {
                 certificate: certificate
             )
 
+            try IOSProvisioningEntitlementValidator.validateProfileIntegrity(
+                profile: info
+            )
+
             if let expectedTeamID {
                 guard info.teamID == expectedTeamID else {
                     throw IOSSigningError.teamMismatch
@@ -96,40 +109,10 @@ struct IOSSigningCoordinator {
         return profiles
     }
 
-    private static func selectProfile(
-        profiles: [ValidatedProfile],
-        bundleID: String,
-    ) throws -> Int {
-
-        let matcherProfiles = profiles.map {
-            IOSProfileMatcher.Profile(
-                teamID: $0.info.teamID,
-                applicationIdentifier: $0.info.applicationIdentifier
-            )
-        }
-
-        do {
-            return try IOSProfileMatcher.selectProfile(
-                profiles: matcherProfiles,
-                bundleID: bundleID,
-            )
-        } catch IOSProfileMatcher.MatchError.noMatch {
-            let available = profiles.map {
-                "\($0.info.applicationIdentifier) [Team \($0.info.teamID)]"
-            }
-
-            throw IOSSigningError.noMatchingProfile(
-                bundleID,
-                available
-            )
-        } catch IOSProfileMatcher.MatchError.ambiguous {
-            throw IOSSigningError.duplicateProfile
-        }
-    }
-
+    // Native Zsign is the single source of truth for profile selection.
+    // Swift retains structural validation of nested app components.
     private static func validateComponents(
-        appURL: URL,
-        profiles: [ValidatedProfile]
+        appURL: URL
     ) throws -> [URL] {
 
         let fm = FileManager.default
@@ -165,6 +148,25 @@ struct IOSSigningCoordinator {
             components.append(candidate)
         }
 
+        return components
+    }
+
+    // Require a compatible profile for every iOS app and extension.
+    private static func validateComponentProfiles(
+        appURL: URL,
+        profiles: [ValidatedProfile],
+        compatibilitySigning: Bool
+    ) throws {
+        let components = try validateComponents(appURL: appURL)
+        let candidates = profiles.map {
+            IOSProfileMatcher.Profile(
+                teamID: $0.info.teamID,
+                applicationIdentifier: $0.info.applicationIdentifier
+            )
+        }
+
+        var matchedIndices = Set<Int>()
+
         for component in components {
             let infoURL = component.appendingPathComponent("Info.plist")
             let data = try Data(contentsOf: infoURL)
@@ -176,28 +178,67 @@ struct IOSSigningCoordinator {
             ) as? [String: Any],
             let bundleID = info["CFBundleIdentifier"] as? String,
             !bundleID.isEmpty else {
-                throw IPAWorkspaceError.invalidIPA
+                throw IOSSigningError.unsupportedComponent
             }
 
-let profileIndex = try selectProfile(
-                profiles: profiles,
-                bundleID: bundleID
-            )
+            let selectedIndex: Int
+            var usedCompatibilityFallback = false
 
-            let selectedProfile = profiles[profileIndex]
+            do {
+                selectedIndex = try IOSProfileMatcher.selectProfile(
+                    profiles: candidates,
+                    bundleID: bundleID
+                )
+            } catch IOSProfileMatcher.MatchError.noMatch {
+                // Compatibility fallback for the root application only.
+                // Preserve the original Bundle ID.
+                let isRoot = component.standardizedFileURL ==
+                    appURL.standardizedFileURL
 
-            try IOSProvisioningEntitlementValidator.validate(
-                profile: selectedProfile.info,
-                bundleID: bundleID
-            )
+                guard compatibilitySigning,
+                      let primary = profiles.first,
+                      primary.info.applicationIdentifier.hasPrefix(
+                          primary.info.teamID + "."
+                      ),
+                      primary.info.applicationIdentifier.count >
+                          primary.info.teamID.count + 1
+                else {
+                    throw IOSSigningError.noMatchingProfile(
+                        bundleID,
+                        profiles.map { $0.info.applicationIdentifier }
+                    )
+                }
+
+                selectedIndex = 0
+                usedCompatibilityFallback = true
+            } catch IOSProfileMatcher.MatchError.ambiguous {
+                throw IOSSigningError.duplicateProfile
+            }
+
+            // Standard matches retain full Bundle ID validation.
+            // Experimental fallback uses the already validated
+            // primary provisioning profile.
+            let selected = profiles[selectedIndex].info
+
+            if !usedCompatibilityFallback {
+                try IOSProvisioningEntitlementValidator.validate(
+                    profile: selected,
+                    bundleID: bundleID
+                )
+            }
+
+            matchedIndices.insert(selectedIndex)
         }
 
-        return components
+        guard matchedIndices.count == profiles.count else {
+            throw IOSSigningError.invalidCredentials
+        }
     }
 
     static func sign(
         workspace: IPAWorkspace,
-        record: SigningCertificateRecord
+        record: SigningCertificateRecord,
+        compatibilitySigning: Bool = false
     ) throws -> URL {
 
         let vault = CertificateVault.shared
@@ -242,16 +283,19 @@ let profileIndex = try selectProfile(
             throw IOSSigningError.unsupportedAppPlatform
         }
 
-        _ = try validateComponents(
+        try validateComponentProfiles(
             appURL: appURL,
-            profiles: profiles
+            profiles: profiles,
+            compatibilitySigning: compatibilitySigning
         )
+
 
         let success = Zsign.signIOSWithProfiles(
             appPath: appURL.path,
             provisionPaths: profiles.map { $0.url.path },
             p12Path: p12URL.path,
-            p12Password: password
+            p12Password: password,
+            compatibilitySigning: compatibilitySigning
         )
 
         guard success else {

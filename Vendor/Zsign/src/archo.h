@@ -16,7 +16,8 @@ public:
 				const string& strBundleId, 
 				const string& strInfoSHA1, 
 				const string& strInfoSHA256, 
-				const string& strCodeResourcesData);
+				const string& strCodeResourcesData,
+                bool bIOSProfileCompatibility = false);
 
 	void PrintInfo();
 	bool IsExecute();
@@ -38,7 +39,8 @@ private:
 									const string& strInfoSHA256,
 									const string& strCodeResourcesSHA1, 
 									const string& strCodeResourcesSHA256, 
-									string& strOutput);
+									string& strOutput,
+                bool bIOSProfileCompatibility = false);
 
 public:
 	uint8_t*		m_pBase;

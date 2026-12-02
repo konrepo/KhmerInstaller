@@ -15,6 +15,7 @@ struct IOSSignView: View {
 
     @State private var isSigning = false
     @State private var signedIPA: URL?
+    @State private var compatibilitySigning = true
 
     @StateObject private var installation =
         IOSInstallationCoordinator()
@@ -351,6 +352,8 @@ struct IOSSignView: View {
             return
         }
 
+        let useCompatibilitySigning = compatibilitySigning
+
         isSigning = true
         signedIPA = nil
         statusMessage = "Validating credentials and signing iOS application..."
@@ -360,7 +363,8 @@ struct IOSSignView: View {
             do {
                 let output = try IOSSigningCoordinator.sign(
                     workspace: workspace,
-                    record: record
+                    record: record,
+                    compatibilitySigning: useCompatibilitySigning
                 )
 
                 DispatchQueue.main.async {

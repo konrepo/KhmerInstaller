@@ -124,7 +124,8 @@ public enum Zsign {
 		appPath: String,
 		provisionPaths: [String],
 		p12Path: String,
-		p12Password: String
+		p12Password: String,
+		compatibilitySigning: Bool = false
 	) -> Bool {
 		guard !appPath.isEmpty,
 			  !provisionPaths.isEmpty,
@@ -138,6 +139,7 @@ public enum Zsign {
 			provisionPaths,
 			p12Path,
             p12Password,
+            compatibilitySigning,
             nil
 		) == 0
 	}

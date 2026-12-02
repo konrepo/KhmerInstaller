@@ -32,6 +32,35 @@ enum IOSProvisioningEntitlementError: LocalizedError {
 
 enum IOSProvisioningEntitlementValidator {
 
+    // Validate profile integrity independently of Bundle ID matching.
+    static func validateProfileIntegrity(
+        profile: IOSProvisioningInfo
+    ) throws {
+        let teamPrefix = profile.teamID + "."
+
+        guard !profile.teamID.isEmpty,
+              profile.applicationIdentifier.hasPrefix(teamPrefix),
+              profile.applicationIdentifier.count > teamPrefix.count else {
+            throw IOSProvisioningEntitlementError.invalidApplicationIdentifier
+        }
+
+        guard let entitlementTeamID =
+            profile.entitlements["com.apple.developer.team-identifier"] as? String,
+              entitlementTeamID == profile.teamID else {
+            throw IOSProvisioningEntitlementError.teamIdentifierMismatch
+        }
+
+        let allowedGroups = profile.entitlements[
+            "keychain-access-groups"
+        ] as? [String] ?? []
+
+        for group in allowedGroups {
+            guard !group.isEmpty else {
+                throw IOSProvisioningEntitlementError.invalidKeychainGroups
+            }
+        }
+    }
+
     static func validate(
         profile: IOSProvisioningInfo,
         bundleID: String,

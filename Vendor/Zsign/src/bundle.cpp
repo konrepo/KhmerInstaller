@@ -383,6 +383,8 @@ bool ZBundle::SignNode(jvalue& jvNode)
 				"",
 				"",
 				""
+			,
+				m_bIOSProfileCompatibility
 			)) {
 				ZLog::ErrorV(
 					">>> Nested Mach-O signing failed: %s\n",
@@ -574,10 +576,15 @@ bool ZBundle::SignNode(jvalue& jvNode)
 					}
 				}
 
-				if (wildcardMatches == 0 &&
-					isRoot &&
-					!m_pSignAssets->empty() &&
-					!TARGET_OS_IOS) {
+				// KI_IOS_EXPLICIT_PRIMARY_PROFILE_EXPERIMENT
+                if (wildcardMatches == 0 &&
+                    (isRoot || isExtension) &&
+                    !m_pSignAssets->empty() &&
+                    m_bIOSProfileCompatibility) {
+                    matchedAsset = &m_pSignAssets->front();
+                } else if (wildcardMatches == 0 &&
+                    isRoot &&
+                    !m_pSignAssets->empty()) {
 					ZSignAsset* primaryAsset =
 						&m_pSignAssets->front();
 					const string teamPrefix =
@@ -690,7 +697,7 @@ bool ZBundle::SignNode(jvalue& jvNode)
 		return false;
 	}
 
-	if (!macho.Sign(m_pSignAsset, bForceSign, strBundleId, strInfoSHA1, strInfoSHA256, strCodeResData)) {
+	if (!macho.Sign(m_pSignAsset, bForceSign, strBundleId, strInfoSHA1, strInfoSHA256, strCodeResData, m_bIOSProfileCompatibility)) {
 		return false;
 	}
 

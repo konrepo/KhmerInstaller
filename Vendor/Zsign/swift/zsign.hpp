@@ -61,6 +61,7 @@ int zsignIOSWithProfiles(
     NSArray<NSString *> * _Nonnull provisionPaths,
     NSString * _Nonnull key,
     NSString * _Nonnull password,
+    bool compatibilitySigning,
     void(^ _Nullable completionHandler)(BOOL success)
 );
 

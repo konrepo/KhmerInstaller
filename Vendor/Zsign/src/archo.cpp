@@ -413,9 +413,9 @@ bool ZArchO::BuildCodeSignature(ZSignAsset* pSignAsset,
 	const string& strInfoSHA256, 
 	const string& strCodeResourcesSHA1, 
 	const string& strCodeResourcesSHA256, 
-	string& strOutput)
+	string& strOutput, bool bIOSProfileCompatibility)
 {
-	string strRequirementsSlot;
+		string strRequirementsSlot;
 	string strEntitlementsSlot;
 	string strDerEntitlementsSlot;
 
@@ -431,7 +431,15 @@ bool ZArchO::BuildCodeSignature(ZSignAsset* pSignAsset,
 			pSignAsset->m_strApplicationId.c_str(),
 			pSignAsset->m_strTeamId.c_str()
 		);
-		if (!KI_BuildComponentEntitlements(
+		if (bIOSProfileCompatibility) {
+			// Experimental iOS compatibility signing.
+			// Retain the selected profile's entitlements.
+			componentEntitlements = pSignAsset->m_strEntitleData;
+			if (componentEntitlements.empty()) {
+				ZLog::Error("Missing compatibility entitlements!\n");
+				return false;
+			}
+		} else if (!KI_BuildComponentEntitlements(
 			pSignAsset->m_strEntitleData,
 			pSignAsset->m_strTeamId,
 			strBundleId,
@@ -671,7 +679,7 @@ bool ZArchO::Sign(ZSignAsset* pSignAsset,
 					const string& strBundleId, 
 					const string& strInfoSHA1, 
 					const string& strInfoSHA256, 
-					const string& strCodeResourcesData)
+					const string& strCodeResourcesData, bool bIOSProfileCompatibility)
 {
 	if (NULL == m_pSignBase) {
 		m_bEnoughSpace = false;
@@ -689,7 +697,7 @@ bool ZArchO::Sign(ZSignAsset* pSignAsset,
 	}
 
 	string strCodeSignBlob;
-	BuildCodeSignature(pSignAsset, bForce, strBundleId, strInfoSHA1, strInfoSHA256, strCodeResourcesSHA1, strCodeResourcesSHA256, strCodeSignBlob);
+	BuildCodeSignature(pSignAsset, bForce, strBundleId, strInfoSHA1, strInfoSHA256, strCodeResourcesSHA1, strCodeResourcesSHA256, strCodeSignBlob, bIOSProfileCompatibility);
 	if (strCodeSignBlob.empty()) {
 		ZLog::Error(">>> Build CodeSignature failed!\n");
 		return false;

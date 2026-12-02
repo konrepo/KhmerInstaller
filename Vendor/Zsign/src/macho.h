@@ -18,7 +18,8 @@ public:
 				string strBundleId, 
 				string strInfoSHA1, 
 				string strInfoSHA256, 
-				const string& strCodeResourcesData);
+				const string& strCodeResourcesData,
+                bool bIOSProfileCompatibility = false);
 	bool InjectDylib(bool bWeakInject, const char* szDylibFile);
 	bool ChangeDylibPath(const char *oldPath, const char *newPath);
 	std::vector<std::string> ListDylibs();

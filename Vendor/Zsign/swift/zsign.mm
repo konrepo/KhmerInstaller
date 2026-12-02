@@ -1814,6 +1814,7 @@ int zsignIOSWithProfiles(
     NSArray<NSString *> *provisionPaths,
     NSString *key,
     NSString *password,
+    bool compatibilitySigning,
     void(^completionHandler)(BOOL success)
 ) {
     bool success = false;
@@ -1878,6 +1879,7 @@ int zsignIOSWithProfiles(
         }
 
         ZBundle bundle;
+        bundle.m_bIOSProfileCompatibility = compatibilitySigning;
 
         const vector<string> emptyDylibs;
 
