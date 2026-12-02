@@ -3,6 +3,29 @@ import CryptoKit
 import Zsign
 import ZsignC
 
+// Temporary tvOS signing diagnostics.
+private enum IPASigningDiagnostic: LocalizedError {
+    case noProfiles
+    case noMatchingProfile(bundleID: String, patterns: [String])
+    case profileCountMismatch(supplied: Int, matched: Int)
+    case missingP12
+
+    var errorDescription: String? {
+        switch self {
+        case .noProfiles:
+            return "tvOS diagnostic: No provisioning profiles saved."
+        case let .noMatchingProfile(bundleID, patterns):
+            return "tvOS diagnostic: No matching profile for " +
+                bundleID + ". Available App ID patterns: " +
+                patterns.joined(separator: ", ")
+        case let .profileCountMismatch(supplied, matched):
+            return "tvOS diagnostic: Profile mismatch. Supplied: \(supplied), matched: \(matched)."
+        case .missingP12:
+            return "tvOS diagnostic: Saved P12 file is missing."
+        }
+    }
+}
+
 enum IPASigningError: LocalizedError {
     case certificateNotSelected
     case signingFailed
@@ -676,7 +699,7 @@ struct IPASigningCoordinator {
         ] + record.additionalProfileFilenames
 
         guard !filenames.isEmpty else {
-            throw IPASigningError.invalidCredentials
+            throw IPASigningDiagnostic.noProfiles
         }
 
         var validated: [(url: URL, profile: SigningCredentialValidator.ProvisioningInfo)] = []
@@ -786,7 +809,21 @@ struct IPASigningCoordinator {
                 }
             }
 
-            throw IPASigningError.invalidCredentials
+            let suppliedPatterns = profiles.map { item in
+                let identifier = item.profile.applicationIdentifier
+                let prefix = item.profile.teamID + "."
+
+                if identifier.hasPrefix(prefix) {
+                    return String(identifier.dropFirst(prefix.count))
+                }
+
+                return "<invalid App ID>"
+            }
+
+            throw IPASigningDiagnostic.noMatchingProfile(
+                bundleID: bundleID,
+                patterns: suppliedPatterns
+            )
         }
 
         let best = candidates.filter { $0.length == longest }
@@ -803,7 +840,7 @@ struct IPASigningCoordinator {
     private static func validateComponentProfiles(
         appURL: URL,
         profiles: [(url: URL, profile: SigningCredentialValidator.ProvisioningInfo)]
-    ) throws {
+    ) throws -> [Int] {
         let fm = FileManager.default
         var components = [appURL]
 
@@ -864,8 +901,10 @@ struct IPASigningCoordinator {
             matchedIndices.insert(selectedIndex)
         }
 
-        guard matchedIndices.count == profiles.count else {
-            throw IPASigningError.invalidCredentials
+        // Every component was matched above.
+        // Unused saved profiles do not prevent signing.
+        return profiles.indices.filter {
+            matchedIndices.contains($0)
         }
     }
 
@@ -887,7 +926,7 @@ struct IPASigningCoordinator {
         guard FileManager.default.fileExists(
             atPath: p12URL.path
         ) else {
-            throw IPASigningError.invalidCredentials
+            throw IPASigningDiagnostic.missingP12
         }
 
         // Validate the selected signing identity.
@@ -933,16 +972,20 @@ struct IPASigningCoordinator {
         }
 
         // Require one matching profile for each app/extension.
-        try validateComponentProfiles(
+        let matchedProfileIndices = try validateComponentProfiles(
             appURL: appURL,
             profiles: profiles
         )
+
+        let signingProfiles = matchedProfileIndices.map {
+            profiles[$0]
+        }
 
         // The native engine embeds each component's profile
         // before generating its resource seal.
         let success = Zsign.signMultipleProfiles(
             appPath: appURL.path,
-            provisionPaths: profiles.map { $0.url.path },
+            provisionPaths: signingProfiles.map { $0.url.path },
             p12Path: p12URL.path,
             p12Password: password
         )

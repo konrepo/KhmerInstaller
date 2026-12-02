@@ -3,10 +3,12 @@ import ZsignC
 import UniformTypeIdentifiers
 
 struct IOSSignView: View {
+
+    @EnvironmentObject private var ipaHandoff: IOSIPAHandoff
     @State private var showingIPAImporter = false
 
     @State private var workspace: IPAWorkspace?
-    @State private var selectedIPAName = "No iOS IPA selected"
+    @State private var selectedIPAName = "No IPA selected"
     @State private var appInfo: [String: Any]?
 
     @State private var records: [SigningCertificateRecord] = []
@@ -27,27 +29,11 @@ struct IOSSignView: View {
 
     var body: some View {
         Form {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: "iphone.and.arrow.forward")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.blue)
-
-                    Text("Sign iOS Applications")
-                        .font(.title2.bold())
-
-                    Text("Import, sign and export iOS applications.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 8)
-            }
-
-            Section("Application") {
+            Section("iOS Application") {
                 Button {
                     showingIPAImporter = true
                 } label: {
-                    Label("Select iOS IPA", systemImage: "doc.badge.plus")
+                    Label("Select IPA", systemImage: "doc.badge.plus")
                 }
                 .disabled(isSigning)
 
@@ -118,14 +104,14 @@ struct IOSSignView: View {
                 }
             }
 
-            Section("Signing") {
+            Section("iOS IPA Signing") {
                 Button {
                     signIPA()
                 } label: {
                     if isSigning {
                         ProgressView("Signing iOS IPA...")
                     } else {
-                        Label("Sign IPA", systemImage: "signature")
+                        Label("Sign iOS IPA", systemImage: "signature")
                     }
                 }
                 .disabled(
@@ -227,7 +213,7 @@ struct IOSSignView: View {
                 }
             }
 
-            Section("Status") {
+            Section("Signing Status") {
                 HStack(alignment: .top, spacing: 10) {
                     if isSigning {
                         ProgressView()
@@ -246,9 +232,13 @@ struct IOSSignView: View {
                 }
             }
         }
-        .navigationTitle("Sign")
+        .navigationTitle("iOS IPA Signing")
         .task {
             refreshCertificates()
+            receivePendingIPA()
+        }
+        .onChange(of: ipaHandoff.requestID) { _, _ in
+            receivePendingIPA()
         }
         .fileImporter(
             isPresented: $showingIPAImporter,
@@ -291,7 +281,7 @@ struct IOSSignView: View {
 
     private func refreshCertificates() {
         do {
-            records = try CertificateVault.shared.loadRecords()
+            records = try CertificateVault.shared.loadRecords(for: .ios)
             certificateError = nil
 
             if let selectedCertificateID,
@@ -303,6 +293,18 @@ struct IOSSignView: View {
         } catch {
             certificateError = error.localizedDescription
         }
+    }
+
+    // Receive an IPA downloaded from Sources.
+    // Reuse the existing import and workspace validation.
+    private func receivePendingIPA() {
+        guard !isSigning,
+              let url = ipaHandoff.pendingIPA else {
+            return
+        }
+
+        importIPA(.success([url]))
+        ipaHandoff.clear()
     }
 
     private func importIPA(

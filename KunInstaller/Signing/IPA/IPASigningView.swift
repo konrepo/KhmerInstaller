@@ -329,7 +329,7 @@ struct IPASigningView: View {
 
     private func loadCertificates() {
         do {
-            records = try CertificateVault.shared.loadRecords()
+            records = try CertificateVault.shared.loadRecords(for: .tvos)
         } catch {
             message = "Unable to load certificates: "
                 + error.localizedDescription

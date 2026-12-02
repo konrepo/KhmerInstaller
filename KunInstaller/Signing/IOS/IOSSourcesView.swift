@@ -1,0 +1,186 @@
+import SwiftUI
+
+struct IOSSourcesView: View {
+
+    @EnvironmentObject private var ipaHandoff: IOSIPAHandoff
+    @StateObject private var store = IOSSourceStore()
+    @State private var repositoryURL = ""
+
+    var body: some View {
+        Form {
+            Section("Add Repository") {
+                TextField(
+                    "https://example.com/apps.json",
+                    text: $repositoryURL
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+
+                Button {
+                    let input = repositoryURL
+                    Task {
+                        await store.addRepository(input)
+                        if store.errorMessage == nil {
+                            repositoryURL = ""
+                        }
+                    }
+                } label: {
+                    Label("Add Repository", systemImage: "plus.circle")
+                }
+                .disabled(
+                    repositoryURL.trimmingCharacters(
+                        in: .whitespacesAndNewlines
+                    ).isEmpty || store.isLoading
+                )
+            }
+
+            Section("Repositories") {
+                if store.repositories.isEmpty {
+                    ContentUnavailableView(
+                        "No Repositories",
+                        systemImage: "square.stack",
+                        description: Text(
+                            "Add a repository URL to browse available iOS apps."
+                        )
+                    )
+                } else {
+                    ForEach(store.repositories) { repository in
+                        NavigationLink {
+                            IOSSourceAppsView(repository: repository)
+                                .environmentObject(ipaHandoff)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(repository.name)
+                                    .font(.headline)
+
+                                Text(repository.url)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+
+                                Text("\(repository.apps.count) apps")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .swipeActions {
+                            Button("Remove", role: .destructive) {
+                                store.removeRepository(repository)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if store.isLoading {
+                Section {
+                    ProgressView("Loading repositories...")
+                }
+            }
+
+            if let error = store.errorMessage {
+                Section {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle("Sources")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { await store.refreshAll() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .disabled(store.isLoading)
+            }
+        }
+    }
+}
+
+private struct IOSSourceAppsView: View {
+
+    @EnvironmentObject private var ipaHandoff: IOSIPAHandoff
+    @StateObject private var downloader = IOSSourceDownloader()
+    @State private var downloadingAppID: String?
+
+    let repository: IOSSourceRepository
+
+    var body: some View {
+        List(repository.apps) { app in
+            VStack(alignment: .leading, spacing: 5) {
+                Text(app.name)
+                    .font(.headline)
+
+                if let subtitle = app.subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Text(app.bundleIdentifier)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let version = app.version {
+                    Text("Version \(version)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let description = app.localizedDescription {
+                    Text(description)
+                        .font(.caption)
+                        .lineLimit(3)
+                }
+
+                Button {
+                    guard !downloader.isDownloading else { return }
+
+                    downloadingAppID = app.id
+
+                    Task {
+                        let downloadedURL = await downloader.download(app)
+
+                        downloadingAppID = nil
+
+                        if let downloadedURL {
+                            ipaHandoff.selectIPA(downloadedURL)
+                        }
+                    }
+                } label: {
+                    if downloadingAppID == app.id {
+                        Label("Downloading...", systemImage: "arrow.down.circle")
+                    } else {
+                        Label("Download IPA", systemImage: "arrow.down.circle")
+                    }
+                }
+                .disabled(downloader.isDownloading)
+
+                if downloadingAppID == app.id &&
+                    downloader.isDownloading {
+                    ProgressView("Downloading IPA...")
+                }
+
+            }
+            .padding(.vertical, 5)
+        }
+        .navigationTitle(repository.name)
+        .alert(
+            "Download Error",
+            isPresented: Binding(
+                get: { downloader.errorMessage != nil },
+                set: { if !$0 { downloader.errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                downloader.errorMessage = nil
+            }
+        } message: {
+            Text(downloader.errorMessage ?? "")
+        }
+    }
+}

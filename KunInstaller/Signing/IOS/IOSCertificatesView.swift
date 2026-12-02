@@ -46,7 +46,7 @@ struct IOSCertificatesView: View {
                     showingProfileImporter = true
                 } label: {
                     Label(
-                        "Choose iOS Provisioning Profile",
+                        "Choose Provisioning Profile",
                         systemImage: "doc.badge.gearshape"
                     )
                 }
@@ -91,13 +91,8 @@ struct IOSCertificatesView: View {
 
             Section("Saved Certificates") {
                 if records.isEmpty {
-                    ContentUnavailableView(
-                        "No Certificates",
-                        systemImage: "key",
-                        description: Text(
-                            "Import a P12 certificate and iOS provisioning profile."
-                        )
-                    )
+                    Text("No signing certificates saved yet.")
+                        .foregroundStyle(.secondary)
                 } else {
                     ForEach(records) { record in
                         VStack(alignment: .leading, spacing: 10) {
@@ -332,7 +327,8 @@ struct IOSCertificatesView: View {
                             profileData: profileData,
                             password: enteredPassword,
                             nickname: enteredNickname,
-                            expirationDate: profile.expirationDate
+                            expirationDate: profile.expirationDate,
+                            platform: .ios
                         )
 
                         password = ""
@@ -404,7 +400,7 @@ struct IOSCertificatesView: View {
 
     private func refreshRecords() {
         do {
-            records = try CertificateVault.shared.loadRecords()
+            records = try CertificateVault.shared.loadRecords(for: .ios)
         } catch {
             message = "Unable to load certificates: " +
                 error.localizedDescription

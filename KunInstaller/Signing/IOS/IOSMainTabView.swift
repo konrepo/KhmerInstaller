@@ -1,14 +1,12 @@
 import SwiftUI
 
 struct IOSMainTabView: View {
+
+    @StateObject private var ipaHandoff = IOSIPAHandoff()
+    @State private var selectedTab = 0
+
     var body: some View {
-        TabView {
-            NavigationStack {
-                IOSSignView()
-            }
-            .tabItem {
-                Label("Sign", systemImage: "signature")
-            }
+        TabView(selection: $selectedTab) {
 
             NavigationStack {
                 IOSCertificatesView()
@@ -16,14 +14,31 @@ struct IOSMainTabView: View {
             .tabItem {
                 Label("Certificates", systemImage: "checkmark.seal")
             }
+            .tag(0)
 
             NavigationStack {
-                IOSHistoryView()
+                IOSSourcesView()
+                    .environmentObject(ipaHandoff)
             }
             .tabItem {
-                Label("History", systemImage: "clock.arrow.circlepath")
+                Label("Sources", systemImage: "square.stack")
             }
+            .tag(1)
+
+            NavigationStack {
+                IOSSignView()
+                    .environmentObject(ipaHandoff)
+            }
+            .tabItem {
+                Label("Sign", systemImage: "signature")
+            }
+            .tag(2)
         }
         .tint(.blue)
+        .onChange(of: ipaHandoff.requestID) { _, _ in
+            if ipaHandoff.pendingIPA != nil {
+                selectedTab = 2
+            }
+        }
     }
 }

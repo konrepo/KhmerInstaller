@@ -398,7 +398,8 @@ struct CertificatesView: View {
                             profileData: profileData,
                             password: enteredPassword,
                             nickname: enteredNickname,
-                            expirationDate: profile.expirationDate
+                            expirationDate: profile.expirationDate,
+                            platform: .tvos
                         )
 
                         password = ""
@@ -439,7 +440,7 @@ struct CertificatesView: View {
 
     private func refreshRecords() {
         do {
-            records = try CertificateVault.shared.loadRecords()
+            records = try CertificateVault.shared.loadRecords(for: .tvos)
         } catch {
             message = "Unable to load certificates: \(error.localizedDescription)"
             isError = true

@@ -1,6 +1,12 @@
 import Foundation
 import Security
 
+enum SigningCertificatePlatform: String, Codable {
+    case ios
+    case tvos
+    case legacy
+}
+
 struct SigningCertificateRecord: Codable, Identifiable {
     let id: UUID
     var nickname: String
@@ -9,6 +15,7 @@ struct SigningCertificateRecord: Codable, Identifiable {
     var additionalProfileFilenames: [String]
     let addedAt: Date
     let expirationDate: Date?
+    var platform: SigningCertificatePlatform
 
     init(
         id: UUID,
@@ -17,7 +24,8 @@ struct SigningCertificateRecord: Codable, Identifiable {
         profileFilename: String,
         additionalProfileFilenames: [String] = [],
         addedAt: Date,
-        expirationDate: Date?
+        expirationDate: Date?,
+        platform: SigningCertificatePlatform = .legacy
     ) {
         self.id = id
         self.nickname = nickname
@@ -26,6 +34,7 @@ struct SigningCertificateRecord: Codable, Identifiable {
         self.additionalProfileFilenames = additionalProfileFilenames
         self.addedAt = addedAt
         self.expirationDate = expirationDate
+        self.platform = platform
     }
 
     enum CodingKeys: String, CodingKey {
@@ -36,6 +45,7 @@ struct SigningCertificateRecord: Codable, Identifiable {
         case additionalProfileFilenames
         case addedAt
         case expirationDate
+        case platform
     }
 
     init(from decoder: Decoder) throws {
@@ -54,6 +64,30 @@ struct SigningCertificateRecord: Codable, Identifiable {
             Date.self,
             forKey: .expirationDate
         )
+
+        platform = try container.decodeIfPresent(
+            SigningCertificatePlatform.self,
+            forKey: .platform
+        ) ?? .legacy
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+
+        try container.encode(id, forKey: .id)
+        try container.encode(nickname, forKey: .nickname)
+        try container.encode(p12Filename, forKey: .p12Filename)
+        try container.encode(profileFilename, forKey: .profileFilename)
+        try container.encode(
+            additionalProfileFilenames,
+            forKey: .additionalProfileFilenames
+        )
+        try container.encode(addedAt, forKey: .addedAt)
+        try container.encodeIfPresent(
+            expirationDate,
+            forKey: .expirationDate
+        )
+        try container.encode(platform, forKey: .platform)
     }
 }
 
@@ -124,6 +158,44 @@ final class CertificateVault {
         )
     }
 
+    func loadRecords(
+        for platform: SigningCertificatePlatform
+    ) throws -> [SigningCertificateRecord] {
+        try loadRecords().filter { $0.platform == platform }
+    }
+
+    // Assign an existing legacy certificate to iOS or tvOS.
+    // Preserves its P12, profiles, and Keychain password.
+    func assignPlatform(
+        to record: SigningCertificateRecord,
+        platform: SigningCertificatePlatform
+    ) throws {
+        guard platform != .legacy else {
+            throw CertificateVaultError.invalidData
+        }
+
+        var records = try loadRecords()
+
+        guard let index = records.firstIndex(where: {
+            $0.id == record.id
+        }) else {
+            throw CertificateVaultError.recordNotFound
+        }
+
+        guard records[index].platform == .legacy else {
+            throw CertificateVaultError.invalidData
+        }
+
+        records[index].platform = platform
+
+        let encoded = try JSONEncoder().encode(records)
+
+        try encoded.write(
+            to: metadataURL,
+            options: [.atomic, .completeFileProtection]
+        )
+    }
+
     func fileURL(for filename: String) -> URL {
         directory.appendingPathComponent(filename)
     }
@@ -170,7 +242,8 @@ final class CertificateVault {
         profileData: Data,
         password: String,
         nickname: String,
-        expirationDate: Date?
+        expirationDate: Date?,
+        platform: SigningCertificatePlatform
     ) throws -> SigningCertificateRecord {
         try FileManager.default.createDirectory(
             at: directory,
@@ -196,7 +269,8 @@ final class CertificateVault {
             p12Filename: p12Filename,
             profileFilename: profileFilename,
             addedAt: Date(),
-            expirationDate: expirationDate
+            expirationDate: expirationDate,
+            platform: platform
         )
 
         do {

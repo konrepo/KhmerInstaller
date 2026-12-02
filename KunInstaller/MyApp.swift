@@ -11,7 +11,7 @@ struct MyApp: App {
     var body: some Scene {
         WindowGroup {
             #if os(iOS)
-            IOSMainTabView()
+            PlatformMainView()
             #elseif os(tvOS)
             MainTabView()
             #else
