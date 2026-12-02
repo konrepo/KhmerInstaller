@@ -86,6 +86,17 @@ struct IOSSourcesView: View {
                         .foregroundStyle(.red)
                 }
             }
+            Section {
+                (Text("Disclaimer:")
+                    .bold()
+                    .foregroundColor(.red)
+                + Text(" KhmerInstaller does not host, maintain, or endorse third-party repositories. Users are solely responsible for the repositories they add and the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party sources.")
+                    .foregroundColor(.secondary))
+                    .font(.system(size: 9))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
         }
         .navigationTitle("Sources")
         .toolbar {

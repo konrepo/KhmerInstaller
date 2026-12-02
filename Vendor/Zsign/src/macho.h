@@ -13,6 +13,8 @@ public:
 	bool Free();
 	void PrintInfo();
 	bool CheckSignature() const;
+
+    bool IsRelocatableObject() const;
 	bool Sign(ZSignAsset* pSignAsset,
 				bool bForce, 
 				string strBundleId, 

@@ -32,6 +32,7 @@ struct IPASigningView: View {
     @State private var message = ""
     @State private var isError = false
     @State private var isSigning = false
+    @State private var removeExtension = false
     @State private var hasSignedWorkspace = false
     @State private var signingViewVisible = true
     @State private var lastHandledInitialIPAURL: URL?
@@ -97,6 +98,10 @@ struct IPASigningView: View {
 
 
             Section("tvOS IPA Signing") {
+
+                Toggle("Remove Extension", isOn: $removeExtension)
+                    .disabled(isSigning || installationInProgress)
+
                 Button {
                     signIPA()
                 } label: {
@@ -230,6 +235,8 @@ struct IPASigningView: View {
             return
         }
 
+        let shouldRemoveExtension = removeExtension
+
         isSigning = true
         hasSignedWorkspace = false
         installationReady = false
@@ -240,7 +247,8 @@ struct IPASigningView: View {
             do {
                 _ = try IPASigningCoordinator.sign(
                     workspace: workspace,
-                    record: record
+                    record: record,
+                    removeExtension: shouldRemoveExtension
                 )
 
                 let extracted = workspace.directory.appendingPathComponent(

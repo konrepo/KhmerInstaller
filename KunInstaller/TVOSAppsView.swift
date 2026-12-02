@@ -45,6 +45,19 @@ struct TVOSAppsView: View {
                                 )
                                 .id(app.id)
                             }
+
+                            Section {
+                                (Text("Disclaimer:")
+                                    .bold()
+                                    .foregroundColor(.red)
+                                + Text(" KhmerInstaller does not host, distribute, maintain, or endorse third-party applications. Download links and GitHub repositories are provided for reference only. Users are solely responsible for the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party applications. All rights belong to their respective developers.")
+                                    .foregroundColor(.secondary))
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .listRowBackground(Color.clear)
+                                    .listRowSeparator(.hidden)
+                            }
                         }
                         .onChange(of: downloadingVariantKey) { _, key in
                             guard let key else { return }

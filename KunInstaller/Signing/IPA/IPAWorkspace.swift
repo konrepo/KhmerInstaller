@@ -110,7 +110,9 @@ struct IPAWorkspace {
     }
 
 
-    func extractAndVerify() throws -> URL {
+    func extractAndVerify(
+        normalizeExecutablePermissions: Bool = false
+    ) throws -> URL {
         let extracted = directory.appendingPathComponent(
             "Extracted",
             isDirectory: true
@@ -178,9 +180,43 @@ struct IPAWorkspace {
 
             guard let fileType = attributes[.type] as? FileAttributeType,
                   fileType == .typeRegular,
-                  let permissions = attributes[.posixPermissions] as? NSNumber,
-                  permissions.intValue & 0o111 != 0 else {
+                  let permissions = attributes[.posixPermissions] as? NSNumber else {
                 throw IPAWorkspaceError.invalidIPA
+            }
+
+            // KI_TVOS_EXECUTABLE_PERMISSION_NORMALIZATION
+            if permissions.intValue & 0o111 == 0 {
+                guard normalizeExecutablePermissions,
+                      !executable.isEmpty,
+                      executable == (executable as NSString).lastPathComponent,
+                      executable != ".",
+                      executable != ".." else {
+                    throw IPAWorkspaceError.invalidIPA
+                }
+
+                let handle = try FileHandle(
+                    forReadingFrom: executableURL
+                )
+                defer { try? handle.close() }
+
+                let header = try handle.read(upToCount: 32) ?? Data()
+                let bytes = Array(header)
+
+                // Require a thin 64-bit little-endian ARM64
+                // Mach-O executable before repairing permissions.
+                guard bytes.count == 32,
+                      Array(bytes[0..<4]) == [0xCF, 0xFA, 0xED, 0xFE],
+                      Array(bytes[4..<8]) == [0x0C, 0x00, 0x00, 0x01],
+                      Array(bytes[12..<16]) == [0x02, 0x00, 0x00, 0x00] else {
+                    throw IPAWorkspaceError.invalidIPA
+                }
+
+                try fm.setAttributes(
+                    [.posixPermissions: NSNumber(value: 0o755)],
+                    ofItemAtPath: executableURL.path
+                )
+
+                print("KI_TVOS_DIAG: Main executable permissions repaired")
             }
 
             return app

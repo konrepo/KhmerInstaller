@@ -121,6 +121,25 @@ bool ZMachO::CheckSignature() const
 	);
 }
 
+// KI_RELOCATABLE_OBJECT_DETECTION
+bool ZMachO::IsRelocatableObject() const
+{
+    if (NULL == m_pBase || m_arrArchOes.empty()) {
+        return false;
+    }
+
+    for (size_t i = 0; i < m_arrArchOes.size(); i++) {
+        const ZArchO* archo = m_arrArchOes[i];
+
+        if (NULL == archo ||
+            archo->m_uFileType != MH_OBJECT) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool ZMachO::Sign(ZSignAsset* pSignAsset, bool bForce, string strBundleId, string strInfoSHA1, string strInfoSHA256, const string& strCodeResourcesData, bool bIOSProfileCompatibility)
 {
 	if (NULL == m_pBase || m_arrArchOes.empty()) {

@@ -14,10 +14,10 @@ private enum IPASigningDiagnostic: LocalizedError {
         switch self {
         case .noProfiles:
             return "tvOS diagnostic: No provisioning profiles saved."
-        case let .noMatchingProfile(bundleID, patterns):
-            return "tvOS diagnostic: No matching profile for " +
-                bundleID + ". Available App ID patterns: " +
-                patterns.joined(separator: ", ")
+        case let .noMatchingProfile(bundleID, _):
+            return "No compatible provisioning profile for " +
+                bundleID + ". A provisioning profile must authorize " +
+                "the original bundle ID."
         case let .profileCountMismatch(supplied, matched):
             return "tvOS diagnostic: Profile mismatch. Supplied: \(supplied), matched: \(matched)."
         case .missingP12:
@@ -910,7 +910,8 @@ struct IPASigningCoordinator {
 
     static func sign(
         workspace: IPAWorkspace,
-        record: SigningCertificateRecord
+        record: SigningCertificateRecord,
+        removeExtension: Bool = false
     ) throws -> URL {
 
         let vault = CertificateVault.shared
@@ -952,7 +953,28 @@ struct IPASigningCoordinator {
             certificate: certificate
         )
 
-        let appURL = try workspace.extractAndVerify()
+        let appURL = try workspace.extractAndVerify(
+            normalizeExecutablePermissions: true
+        )
+
+        print("KI_TVOS_DIAG: Workspace extracted")
+        print("KI_TVOS_DIAG: Remove Extension = \(removeExtension)")
+
+        // KI_TVOS_REMOVE_EXTENSION
+        if removeExtension {
+            let pluginsURL = appURL.appendingPathComponent(
+                "PlugIns",
+                isDirectory: true
+            )
+
+            if FileManager.default.fileExists(
+                atPath: pluginsURL.path
+            ) {
+                try FileManager.default.removeItem(
+                    at: pluginsURL
+                )
+            }
+        }
 
         // Validate the extracted application's tvOS platform.
         let infoURL = appURL.appendingPathComponent("Info.plist")
@@ -972,6 +994,8 @@ struct IPASigningCoordinator {
         }
 
         // Require one matching profile for each app/extension.
+        print("KI_TVOS_DIAG: Starting profile matching")
+
         let matchedProfileIndices = try validateComponentProfiles(
             appURL: appURL,
             profiles: profiles
@@ -983,12 +1007,17 @@ struct IPASigningCoordinator {
 
         // The native engine embeds each component's profile
         // before generating its resource seal.
+        print("KI_TVOS_DIAG: Matched profiles = \(signingProfiles.count)")
+        print("KI_TVOS_DIAG: Starting native Zsign")
+
         let success = Zsign.signMultipleProfiles(
             appPath: appURL.path,
             provisionPaths: signingProfiles.map { $0.url.path },
             p12Path: p12URL.path,
             p12Password: password
         )
+
+        print("KI_TVOS_DIAG: Native Zsign result = \(success)")
 
         guard success else {
             throw IPASigningError.signingFailed

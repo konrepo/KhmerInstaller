@@ -365,6 +365,18 @@ bool ZBundle::SignNode(jvalue& jvNode)
 		ZLog::PrintV(">>> SignFile: \t%s\n", strFile.c_str());
 			ZMachO macho;
 			if (macho.InitV("%s/%s", m_strAppFolder.c_str(), strFile.c_str())) {
+
+                // KI_SKIP_RELOCATABLE_OBJECTS
+                // Relocatable objects are linker inputs,
+                // not independently loadable runtime code.
+                if (macho.IsRelocatableObject()) {
+                    ZLog::PrintV(
+                        ">>> Skipping relocatable object: %s\n",
+                        strFile.c_str()
+                    );
+                    continue;
+                }
+
 				// KI_SIGN_FAILURE_PROPAGATION
 			// KI_MAIN_EXECUTABLE_BUNDLE_ID
 			// Use the owning application's bundle identifier
