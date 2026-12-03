@@ -52,13 +52,13 @@ Download the unsigned IPA from [GitHub Releases](https://github.com/konrepo/Khme
 
 | Version | Build | Requirements |
 |---|---|---|
-| 2.0 | 9 | iOS 18.0 or later |
+| 2.1 | 10 | iOS 18.0 or later |
 
 Sign the IPA using your own compatible credentials before installing it. See the signing instructions below.
 
 ## Screenshots
 
-The screenshots below show the existing tvOS workflow and may not reflect the latest interface.
+The screenshots below show the existing tvOS/iOS workflow and may not reflect the latest interface.
 
 <p align="center">
   <img src="Screenshots/Setup2.png" width="850" alt="KhmerInstaller Setup and Signing">
