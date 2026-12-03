@@ -14,9 +14,24 @@ struct CertificatesView: View {
     @State private var password = ""
     @State private var nickname = ""
 
-    @State private var showingFileImporter = false
-    @State private var importingP12 = false
-    @State private var additionalProfileRecord: SigningCertificateRecord?
+    private enum CredentialPickerTarget: Identifiable {
+        case certificate
+        case primaryProfile
+        case additionalProfile(SigningCertificateRecord)
+
+        var id: String {
+            switch self {
+            case .certificate:
+                return "certificate"
+            case .primaryProfile:
+                return "primaryProfile"
+            case .additionalProfile:
+                return "additionalProfile"
+            }
+        }
+    }
+
+    @State private var activePicker: CredentialPickerTarget?
     @State private var isValidating = false
 
     @State private var message = ""
@@ -33,9 +48,7 @@ struct CertificatesView: View {
         List {
             Section("Import Signing Credentials") {
                 Button {
-                    additionalProfileRecord = nil
-                    importingP12 = true
-                    showingFileImporter = true
+                    activePicker = .certificate
                 } label: {
                     Label(
                         "Choose .p12 Certificate",
@@ -49,9 +62,7 @@ struct CertificatesView: View {
                     .lineLimit(2)
 
                 Button {
-                    additionalProfileRecord = nil
-                    importingP12 = false
-                    showingFileImporter = true
+                    activePicker = .primaryProfile
                 } label: {
                     Label(
                         "Choose Provisioning Profile",
@@ -136,8 +147,7 @@ struct CertificatesView: View {
                         .disabled(isValidating)
 
                         Button {
-                            additionalProfileRecord = record
-                            showingFileImporter = true
+                            activePicker = .additionalProfile(record)
                         } label: {
                             Label(
                                 "Add Provisioning Profile",
@@ -186,25 +196,33 @@ struct CertificatesView: View {
                 "This removes the saved certificate, all associated provisioning profiles, and its Keychain password."
             )
         }
-        .sheet(isPresented: $showingFileImporter, onDismiss: {
-            additionalProfileRecord = nil
-        }) {
+        .sheet(item: $activePicker) { target in
             SigningCredentialDocumentPicker(
                 onPick: { urls in
-                    // Capture the intended import before dismissing the picker.
-                    let record = additionalProfileRecord
-                    let isP12 = importingP12
-                    showingFileImporter = false
-                    additionalProfileRecord = nil
-                    if let record {
-                        importAdditionalProfile(.success(urls), to: record)
-                    } else {
-                        loadSelectedFile(.success(urls), isP12: isP12)
+                    activePicker = nil
+
+                    switch target {
+                    case .certificate:
+                        loadSelectedFile(
+                            .success(urls),
+                            isP12: true
+                        )
+
+                    case .primaryProfile:
+                        loadSelectedFile(
+                            .success(urls),
+                            isP12: false
+                        )
+
+                    case .additionalProfile(let record):
+                        importAdditionalProfile(
+                            .success(urls),
+                            to: record
+                        )
                     }
                 },
                 onCancel: {
-                    showingFileImporter = false
-                    additionalProfileRecord = nil
+                    activePicker = nil
                 }
             )
         }
