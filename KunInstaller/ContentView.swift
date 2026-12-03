@@ -374,7 +374,11 @@ struct ContentView: View {
             .tag(1)
 
             NavigationStack {
-                TVOSAppsView()
+                TVOSAppsView(onIPAReady: {
+                    // Navigate for every successful download, even if a
+                    // previous signing handoff cleared requestID first.
+                    selectedTab = 3
+                })
                     .environmentObject(ipaHandoff)
             }
             .tabItem {
@@ -673,7 +677,7 @@ struct ContentView: View {
                     code: 101,
                     userInfo: [
                         NSLocalizedDescriptionKey:
-                            "App Group unavailable."
+                            KhmerInstallerConfig.appGroupUnavailableMessage
                     ]
                 )
             }
@@ -999,7 +1003,7 @@ struct ContentView: View {
                         installationStatus = "Failed"
                         installationInProgress = false
                         installationDetail =
-                            "App Group unavailable."
+                            KhmerInstallerConfig.appGroupUnavailableMessage
                         return
                     }
 
@@ -1033,7 +1037,7 @@ struct ContentView: View {
             forSecurityApplicationGroupIdentifier:
                 KhmerInstallerConfig.appGroupID
         ) else {
-            rsdDebugText = "App Group unavailable."
+            rsdDebugText = KhmerInstallerConfig.appGroupUnavailableMessage
             return
         }
 

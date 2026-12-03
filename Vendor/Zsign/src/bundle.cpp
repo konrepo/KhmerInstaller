@@ -477,7 +477,8 @@ bool ZBundle::SignNode(jvalue& jvNode)
 	}
 
 	// KI_TVOS_COMPONENT_PROFILE_SELECTION
-	// App and extension bundles require an exact profile.
+	// Prefer exact or compatible profiles for application bundles.
+	// A separate opt-in tvOS path tests explicit extension fallback.
 	// Frameworks use the common signing identity without
 	// embedding an application provisioning profile.
 	if (m_pSignAssets) {
@@ -594,6 +595,29 @@ bool ZBundle::SignNode(jvalue& jvNode)
                     !m_pSignAssets->empty() &&
                     m_bIOSProfileCompatibility) {
                     matchedAsset = &m_pSignAssets->front();
+                } else if (wildcardMatches == 0 &&
+                    isExtension &&
+                    m_bTVOSExplicitTopShelfCompatibility &&
+                    m_pSignAssets->size() == 2) {
+                    // Opt-in tvOS test: second explicit profile belongs to
+                    // the single extension. Leave CFBundleIdentifier intact.
+                    auto extensionAsset = m_pSignAssets->begin();
+                    ++extensionAsset;
+                    const string teamPrefix =
+                        extensionAsset->m_strTeamId + ".";
+                    const string& profileID =
+                        extensionAsset->m_strApplicationId;
+                    if (profileID.compare(
+                            0, teamPrefix.size(), teamPrefix
+                        ) == 0 &&
+                        profileID.size() > teamPrefix.size() &&
+                        profileID.find('*') == string::npos) {
+                        matchedAsset = &*extensionAsset;
+                        ZLog::PrintV(
+                            ">>> Experimental Top Shelf profile selection: %s for %s\n",
+                            profileID.c_str(), strBundleId.c_str()
+                        );
+                    }
                 } else if (wildcardMatches == 0 &&
                     isRoot &&
                     !m_pSignAssets->empty()) {

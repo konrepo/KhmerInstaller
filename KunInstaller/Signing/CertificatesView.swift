@@ -33,6 +33,7 @@ struct CertificatesView: View {
         List {
             Section("Import Signing Credentials") {
                 Button {
+                    additionalProfileRecord = nil
                     importingP12 = true
                     showingFileImporter = true
                 } label: {
@@ -48,6 +49,7 @@ struct CertificatesView: View {
                     .lineLimit(2)
 
                 Button {
+                    additionalProfileRecord = nil
                     importingP12 = false
                     showingFileImporter = true
                 } label: {
@@ -184,17 +186,27 @@ struct CertificatesView: View {
                 "This removes the saved certificate, all associated provisioning profiles, and its Keychain password."
             )
         }
-        .fileImporter(
-            isPresented: $showingFileImporter,
-            allowedContentTypes: [.data, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            if let record = additionalProfileRecord {
-                additionalProfileRecord = nil
-                importAdditionalProfile(result, to: record)
-            } else {
-                loadSelectedFile(result, isP12: importingP12)
-            }
+        .sheet(isPresented: $showingFileImporter, onDismiss: {
+            additionalProfileRecord = nil
+        }) {
+            SigningCredentialDocumentPicker(
+                onPick: { urls in
+                    // Capture the intended import before dismissing the picker.
+                    let record = additionalProfileRecord
+                    let isP12 = importingP12
+                    showingFileImporter = false
+                    additionalProfileRecord = nil
+                    if let record {
+                        importAdditionalProfile(.success(urls), to: record)
+                    } else {
+                        loadSelectedFile(.success(urls), isP12: isP12)
+                    }
+                },
+                onCancel: {
+                    showingFileImporter = false
+                    additionalProfileRecord = nil
+                }
+            )
         }
         .task {
             refreshRecords()
@@ -456,6 +468,60 @@ struct CertificatesView: View {
         } catch {
             message = "Unable to remove certificate: \(error.localizedDescription)"
             isError = true
+        }
+    }
+}
+
+// Shared by the tvOS-IPA and iOS-IPA credential screens on iPhone/iPad.
+// Use UIKit's copy-based document picker to receive a local file URL,
+// independently of the Packet Tunnel's App Group container.
+struct SigningCredentialDocumentPicker: UIViewControllerRepresentable {
+    let onPick: ([URL]) -> Void
+    let onCancel: () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(
+            forOpeningContentTypes: [.item],
+            asCopy: true
+        )
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        return picker
+    }
+
+    func updateUIViewController(
+        _ controller: UIDocumentPickerViewController,
+        context: Context
+    ) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick, onCancel: onCancel)
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onPick: ([URL]) -> Void
+        let onCancel: () -> Void
+
+        init(
+            onPick: @escaping ([URL]) -> Void,
+            onCancel: @escaping () -> Void
+        ) {
+            self.onPick = onPick
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(
+            _ controller: UIDocumentPickerViewController,
+            didPickDocumentsAt urls: [URL]
+        ) {
+            onPick(urls)
+        }
+
+        func documentPickerWasCancelled(
+            _ controller: UIDocumentPickerViewController
+        ) {
+            onCancel()
         }
     }
 }

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct TVOSAppsView: View {
 
+    let onIPAReady: () -> Void
+
     @EnvironmentObject private var ipaHandoff: TVOSIPAHandoff
 
     @State private var catalog: TVOSAppCatalog?
@@ -98,7 +100,10 @@ struct TVOSAppsView: View {
                                 } else {
                                     ForEach(sourceStore.repositories) { repository in
                                         NavigationLink {
-                                            TVOSSourceAppsView(repository: repository)
+                                            TVOSSourceAppsView(
+                                                repository: repository,
+                                                onIPAReady: onIPAReady
+                                            )
                                                 .environmentObject(ipaHandoff)
                                         } label: {
                                             VStack(alignment: .leading, spacing: 4) {
@@ -229,6 +234,7 @@ struct TVOSAppsView: View {
             }
 
             downloadMessage = "IPA downloaded. Opening Installer..."
+            onIPAReady()
         } catch is CancellationError {
             downloadMessage = "Download canceled."
         } catch {
@@ -263,6 +269,7 @@ private struct TVOSSourceAppsView: View {
     @State private var downloadError: String?
 
     let repository: IOSSourceRepository
+    let onIPAReady: () -> Void
 
     var body: some View {
         List(repository.apps) { app in
@@ -373,6 +380,8 @@ private struct TVOSSourceAppsView: View {
                 )
                 throw TVOSDownloadError.invalidIPA
             }
+
+            onIPAReady()
         } catch is CancellationError {
             // User canceled the download.
         } catch {

@@ -14,10 +14,12 @@ private enum IPASigningDiagnostic: LocalizedError {
         switch self {
         case .noProfiles:
             return "tvOS diagnostic: No provisioning profiles saved."
-        case let .noMatchingProfile(bundleID, _):
-            return "No compatible provisioning profile for " +
-                bundleID + ". A provisioning profile must authorize " +
-                "the original bundle ID."
+        case let .noMatchingProfile(bundleID, patterns):
+            return "No provisioning profile authorizes the original bundle ID " +
+                bundleID + ". For Top Shelf, import a second profile whose " +
+                "App ID matches the extension (or permits it via wildcard). " +
+                "The bundle ID will not be changed. Available App IDs: " +
+                patterns.joined(separator: ", ")
         case let .profileCountMismatch(supplied, matched):
             return "tvOS diagnostic: Profile mismatch. Supplied: \(supplied), matched: \(matched)."
         case .missingP12:
@@ -35,6 +37,8 @@ enum IPASigningError: LocalizedError {
     case unsupportedAppExtensions
     case duplicateProvisioningProfile
     case provisioningTeamMismatch
+    case originalBundleIdentifierChanged
+    case topShelfProfileEmbeddingMismatch
 
     var errorDescription: String? {
         switch self {
@@ -54,6 +58,10 @@ enum IPASigningError: LocalizedError {
             return "Multiple provisioning profiles have the same application identifier."
         case .provisioningTeamMismatch:
             return "Provisioning profiles belong to different Apple Developer Teams."
+        case .originalBundleIdentifierChanged:
+            return "Signing changed an original app or extension bundle ID. The signed IPA was rejected."
+        case .topShelfProfileEmbeddingMismatch:
+            return "The expected main-app and Top Shelf provisioning profiles were not both embedded. The signed IPA was rejected."
         }
     }
 }
@@ -835,12 +843,35 @@ struct IPASigningCoordinator {
         return best[0].index
     }
 
+    // Recognize current and legacy Apple TV Top Shelf extension points.
+    // A generic .appex must not trigger the explicit two-profile fallback.
+    private static func isTopShelfExtension(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf:
+                url.appendingPathComponent("Info.plist")
+              ),
+              let plist = try? PropertyListSerialization.propertyList(
+                  from: data, options: [], format: nil
+              ) as? [String: Any],
+              let extensionInfo = plist["NSExtension"] as? [String: Any],
+              let identifier = extensionInfo["NSExtensionPointIdentifier"] as? String
+        else {
+            return false
+        }
+
+        return identifier == "com.apple.tv-top-shelf" ||
+            identifier == "com.apple.tv-services"
+    }
+
     // KI_TVOS_COMPONENT_PROFILE_PREFLIGHT
-    // Require exactly one profile for each app and extension.
+    // Require one usable profile for each app or extension.
     private static func validateComponentProfiles(
         appURL: URL,
         profiles: [(url: URL, profile: SigningCredentialValidator.ProvisioningInfo)]
-    ) throws -> [Int] {
+    ) throws -> (
+        indices: [Int],
+        originalBundleIDs: [String: String],
+        usesExplicitTopShelfProfiles: Bool
+    ) {
         let fm = FileManager.default
         var components = [appURL]
 
@@ -870,7 +901,44 @@ struct IPASigningCoordinator {
             components.append(candidate)
         }
 
+        // Keep normal profile matching when both original bundle IDs are
+        // authorized. Automatically use the previously tested compatibility
+        // path only for one actual Top Shelf extension and exactly two saved
+        // explicit profiles (first main, second extension).
+        let eligibleForTopShelfCompatibility = profiles.count == 2 &&
+            components.count == 2 &&
+            components[1].pathExtension.lowercased() == "appex" &&
+            Self.isTopShelfExtension(components[1]) &&
+            profiles.allSatisfy({ item in
+                let identifier = item.profile.applicationIdentifier
+                let prefix = item.profile.teamID + "."
+                return identifier.hasPrefix(prefix) &&
+                    identifier.count > prefix.count &&
+                    !identifier.contains("*")
+            })
+
+        let allComponentsMatch = components.allSatisfy { component in
+            guard let data = try? Data(contentsOf:
+                    component.appendingPathComponent("Info.plist")
+                  ),
+                  let plist = try? PropertyListSerialization.propertyList(
+                      from: data, options: [], format: nil
+                  ) as? [String: Any],
+                  let bundleID = plist["CFBundleIdentifier"] as? String,
+                  !bundleID.isEmpty else {
+                return false
+            }
+            return (try? Self.selectProfileIndex(
+                profiles: profiles, bundleID: bundleID
+            )) != nil
+        }
+
+        let useExplicitTopShelfProfiles =
+            eligibleForTopShelfCompatibility && !allComponentsMatch
+
         var matchedIndices = Set<Int>()
+        var originalBundleIDs: [String: String] = [:]
+        let rootPath = appURL.standardizedFileURL.path
 
         for component in components {
             let infoURL = component.appendingPathComponent(
@@ -890,21 +958,95 @@ struct IPASigningCoordinator {
                 throw IPAWorkspaceError.invalidIPA
             }
 
-            let selectedIndex = try Self.selectProfileIndex(
-                profiles: profiles,
-                bundleID: bundleID,
-                allowExplicitProfileFallback:
-                    component.standardizedFileURL ==
-                    appURL.standardizedFileURL
-            )
+            let componentPath = component.standardizedFileURL.path
+            guard componentPath == rootPath ||
+                    componentPath.hasPrefix(rootPath + "/") else {
+                throw IPAWorkspaceError.invalidIPA
+            }
+            let relativePath = componentPath == rootPath
+                ? "."
+                : String(componentPath.dropFirst(rootPath.count + 1))
+            originalBundleIDs[relativePath] = bundleID
+
+            let selectedIndex: Int
+            if useExplicitTopShelfProfiles {
+                // Automatic compatibility mapping. This does not rewrite
+                // the bundle ID or make a mismatched App ID authorized.
+                selectedIndex = component.standardizedFileURL ==
+                    appURL.standardizedFileURL ? 0 : 1
+            } else {
+                selectedIndex = try Self.selectProfileIndex(
+                    profiles: profiles,
+                    bundleID: bundleID,
+                    // Preserve the stable one-profile root-app behavior.
+                    allowExplicitProfileFallback:
+                        components.count == 1 &&
+                        component.standardizedFileURL ==
+                        appURL.standardizedFileURL
+                )
+            }
 
             matchedIndices.insert(selectedIndex)
         }
 
         // Every component was matched above.
         // Unused saved profiles do not prevent signing.
-        return profiles.indices.filter {
-            matchedIndices.contains($0)
+        return (
+            indices: profiles.indices.filter { matchedIndices.contains($0) },
+            originalBundleIDs: originalBundleIDs,
+            usesExplicitTopShelfProfiles: useExplicitTopShelfProfiles
+        )
+    }
+
+    // Check all bundle IDs after signing, not only the primary app's ID.
+    // Zsign must not rewrite a Top Shelf extension's identifier.
+    private static func verifyOriginalBundleIDs(
+        appURL: URL,
+        expected: [String: String]
+    ) throws {
+        for (relativePath, originalID) in expected {
+            let component = relativePath == "."
+                ? appURL
+                : appURL.appendingPathComponent(relativePath)
+            let plist = try Data(contentsOf:
+                component.appendingPathComponent("Info.plist")
+            )
+            guard let info = try PropertyListSerialization.propertyList(
+                from: plist,
+                options: [],
+                format: nil
+            ) as? [String: Any],
+                let currentID = info["CFBundleIdentifier"] as? String,
+                currentID == originalID else {
+                throw IPASigningError.originalBundleIdentifierChanged
+            }
+        }
+    }
+
+    // Ensure the main app and the one .appex actually received the two
+    // user-supplied profiles. This checks source bytes, not Apple's policy.
+    private static func verifyEmbeddedTopShelfProfiles(
+        appURL: URL,
+        originalBundleIDs: [String: String],
+        profiles: [(url: URL, profile: SigningCredentialValidator.ProvisioningInfo)]
+    ) throws {
+        guard profiles.count == 2,
+              originalBundleIDs.count == 2,
+              let extensionPath = originalBundleIDs.keys.first(where: {
+                  $0.lowercased().hasSuffix(".appex")
+              }),
+              let expectedMain = try? Data(contentsOf: profiles[0].url),
+              let expectedExtension = try? Data(contentsOf: profiles[1].url),
+              let embeddedMain = try? Data(contentsOf:
+                  appURL.appendingPathComponent("embedded.mobileprovision")
+              ),
+              let embeddedExtension = try? Data(contentsOf:
+                  appURL.appendingPathComponent(extensionPath)
+                      .appendingPathComponent("embedded.mobileprovision")
+              ),
+              embeddedMain == expectedMain,
+              embeddedExtension == expectedExtension else {
+            throw IPASigningError.topShelfProfileEmbeddingMismatch
         }
     }
 
@@ -996,12 +1138,14 @@ struct IPASigningCoordinator {
         // Require one matching profile for each app/extension.
         print("KI_TVOS_DIAG: Starting profile matching")
 
-        let matchedProfileIndices = try validateComponentProfiles(
+        let profileSelection = try validateComponentProfiles(
             appURL: appURL,
             profiles: profiles
         )
+        print("KI_TVOS_DIAG: Auto Top Shelf profiles = " +
+            String(profileSelection.usesExplicitTopShelfProfiles))
 
-        let signingProfiles = matchedProfileIndices.map {
+        let signingProfiles = profileSelection.indices.map {
             profiles[$0]
         }
 
@@ -1014,13 +1158,28 @@ struct IPASigningCoordinator {
             appPath: appURL.path,
             provisionPaths: signingProfiles.map { $0.url.path },
             p12Path: p12URL.path,
-            p12Password: password
+            p12Password: password,
+            experimentalTopShelfProfiles:
+                profileSelection.usesExplicitTopShelfProfiles
         )
 
         print("KI_TVOS_DIAG: Native Zsign result = \(success)")
 
         guard success else {
             throw IPASigningError.signingFailed
+        }
+
+        try verifyOriginalBundleIDs(
+            appURL: appURL,
+            expected: profileSelection.originalBundleIDs
+        )
+
+        if profileSelection.usesExplicitTopShelfProfiles {
+            try verifyEmbeddedTopShelfProfiles(
+                appURL: appURL,
+                originalBundleIDs: profileSelection.originalBundleIDs,
+                profiles: signingProfiles
+            )
         }
 
         guard MachOSignatureVerifier.verifyMainExecutable(in: appURL) else {

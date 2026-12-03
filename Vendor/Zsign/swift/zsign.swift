@@ -94,13 +94,15 @@ public enum Zsign {
 		return true
 	}
     /// Signs an application with multiple provisioning profiles.
-    /// Each app or extension must match one profile.
-    /// The caller must validate the profiles before signing.
+    /// By default each app or extension must match one profile.
+    /// The experimental tvOS compatibility option maps the first explicit
+    /// profile to the app and second to its single extension.
     static public func signMultipleProfiles(
         appPath: String,
         provisionPaths: [String],
         p12Path: String,
-        p12Password: String
+        p12Password: String,
+        experimentalTopShelfProfiles: Bool = false
     ) -> Bool {
         guard !appPath.isEmpty,
               !provisionPaths.isEmpty,
@@ -114,6 +116,7 @@ public enum Zsign {
             provisionPaths,
             p12Path,
             p12Password,
+            experimentalTopShelfProfiles,
             nil
         ) == 0
     }

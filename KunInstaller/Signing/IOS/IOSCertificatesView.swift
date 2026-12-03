@@ -14,8 +14,8 @@ struct IOSCertificatesView: View {
     @State private var password = ""
     @State private var nickname = ""
 
-    @State private var showingP12Importer = false
-    @State private var showingProfileImporter = false
+    @State private var showingCredentialImporter = false
+    @State private var importingP12 = false
     @State private var isValidating = false
 
     @State private var message = ""
@@ -31,7 +31,8 @@ struct IOSCertificatesView: View {
         Form {
             Section("Import iOS Signing Credentials") {
                 Button {
-                    showingP12Importer = true
+                    importingP12 = true
+                    showingCredentialImporter = true
                 } label: {
                     Label("Choose .p12 Certificate", systemImage: "key")
                 }
@@ -43,7 +44,8 @@ struct IOSCertificatesView: View {
                     .lineLimit(2)
 
                 Button {
-                    showingProfileImporter = true
+                    importingP12 = false
+                    showingCredentialImporter = true
                 } label: {
                     Label(
                         "Choose Provisioning Profile",
@@ -230,19 +232,19 @@ struct IOSCertificatesView: View {
             )
         }
 
-        .fileImporter(
-            isPresented: $showingP12Importer,
-            allowedContentTypes: [.data, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            loadSelectedFile(result, isP12: true)
-        }
-        .fileImporter(
-            isPresented: $showingProfileImporter,
-            allowedContentTypes: [.data, .item],
-            allowsMultipleSelection: false
-        ) { result in
-            loadSelectedFile(result, isP12: false)
+        // Use the same UIKit copy picker as the tvOS credentials screen.
+        // Certificate imports should not require App Group access.
+        .sheet(isPresented: $showingCredentialImporter) {
+            SigningCredentialDocumentPicker(
+                onPick: { urls in
+                    let isP12 = importingP12
+                    showingCredentialImporter = false
+                    loadSelectedFile(.success(urls), isP12: isP12)
+                },
+                onCancel: {
+                    showingCredentialImporter = false
+                }
+            )
         }
         .task {
             refreshRecords()

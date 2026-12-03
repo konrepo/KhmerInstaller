@@ -53,7 +53,7 @@
     {
       "id": "nuvio",
       "name": "Nuvio TV",
-      "version": "3.5.2",
+      "version": "3.5.5",
       "category": "Entertainment",
       "source": "GitHub Releases",
       "sourceURL": "https://github.com/bobsupra/NuvioTVOS",
@@ -62,8 +62,8 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "NuvioTV-3.5.2-unsigned-release.ipa",
-          "ipaURL": "https://github.com/bobsupra/NuvioTVOS/releases/download/tvos-beta-3.5.2/NuvioTV-3.5.2-unsigned-release.ipa"
+          "fileName": "NuvioTV-3.5.5-unsigned-release.ipa",
+          "ipaURL": "https://github.com/bobsupra/NuvioTVOS/releases/download/tvos-beta-3.5.5/NuvioTV-3.5.5-unsigned-release.ipa"
         }
       ],
       "developer": {
@@ -156,69 +156,6 @@
       ]
     },
     {
-      "id": "cloudnow",
-      "name": "CloudNow",
-      "version": "2026.11.22-0786815",
-      "category": "Entertainment",
-      "source": "GitHub Releases",
-      "sourceURL": "https://github.com/owenselles/CloudNow",
-      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/CloudNow.png",
-      "developer": {
-        "name": "owenselles",
-        "url": "https://github.com/owenselles/CloudNow"
-      },
-      "variants": [
-        {
-          "id": "standard",
-          "name": "Standard",
-          "fileName": "CloudNow.ipa",
-          "ipaURL": "https://github.com/owenselles/CloudNow/releases/download/v2026.11.22-0786815/CloudNow.ipa"
-        }
-      ]
-    },
-    {
-      "id": "debrify",
-      "name": "Debrify",
-      "version": "0.11.3-alpha.1",
-      "category": "Entertainment",
-      "source": "GitHub Releases",
-      "sourceURL": "https://github.com/varunsalian/debrify",
-      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Debrify.png",
-      "developer": {
-        "name": "varunsalian",
-        "url": "https://github.com/varunsalian/debrify"
-      },
-      "variants": [
-        {
-          "id": "standard",
-          "name": "Standard",
-          "fileName": "debrify-v0.11.3-alpha.1-tvos-unsigned.ipa",
-          "ipaURL": "https://github.com/varunsalian/debrify/releases/download/v0.11.3-alpha.1/debrify-v0.11.3-alpha.1-tvos-unsigned.ipa"
-        }
-      ]
-    },
-    {
-      "id": "infusepro",
-      "name": "InfusePro",
-      "version": "Patched",
-      "category": "Entertainment",
-      "source": "GitHub",
-      "sourceURL": "https://github.com/akorshun/tvos-sideload-apps",
-      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/InfusePro.png",
-      "developer": {
-        "name": "akorshun",
-        "url": "https://github.com/akorshun/tvos-sideload-apps"
-      },
-      "variants": [
-        {
-          "id": "standard",
-          "name": "Standard",
-          "fileName": "InfusePro8_tvOS_sideload_patched.ipa",
-          "ipaURL": "https://github.com/akorshun/tvos-sideload-apps/raw/master/InfusePro8_tvOS_sideload_patched.ipa"
-        }
-      ]
-    },
-    {
       "id": "kodi",
       "name": "Kodi",
       "version": "21.30",
@@ -282,30 +219,72 @@
       ]
     },
     {
-      "id": "rivulet",
-      "name": "Rivulet",
-      "version": "1.3.1-132",
+      "id": "cloudnow",
+      "name": "CloudNow",
+      "version": "2026.11.22-0786815",
       "category": "Entertainment",
       "source": "GitHub Releases",
-      "sourceURL": "https://github.com/l984-451/Rivulet",
-      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Rivulet.png",
+      "sourceURL": "https://github.com/owenselles/CloudNow",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/CloudNow.png",
       "developer": {
-        "name": "l984-451",
-        "url": "https://github.com/l984-451/Rivulet"
+        "name": "owenselles",
+        "url": "https://github.com/owenselles/CloudNow"
       },
       "variants": [
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "Rivulet.ipa",
-          "ipaURL": "https://github.com/l984-451/Rivulet/releases/download/v1.3.1-132/Rivulet.ipa"
+          "fileName": "CloudNow.ipa",
+          "ipaURL": "https://github.com/owenselles/CloudNow/releases/download/v2026.11.22-0786815/CloudNow.ipa"
+        }
+      ]
+    },
+    {
+      "id": "debrify",
+      "name": "Debrify",
+      "version": "0.11.3-alpha.1",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/varunsalian/debrify",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Debrify.png",
+      "developer": {
+        "name": "varunsalian",
+        "url": "https://github.com/varunsalian/debrify"
+      },
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "debrify-v0.11.3-alpha.1-tvos-unsigned.ipa",
+          "ipaURL": "https://github.com/varunsalian/debrify/releases/download/v0.11.3-alpha.1/debrify-v0.11.3-alpha.1-tvos-unsigned.ipa"
+        }
+      ]
+    },
+    {
+      "id": "infusepro",
+      "name": "InfusePro",
+      "version": "Patched",
+      "category": "Entertainment",
+      "source": "GitHub",
+      "sourceURL": "https://github.com/akorshun/tvos-sideload-apps",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/InfusePro.png",
+      "developer": {
+        "name": "akorshun",
+        "url": "https://github.com/akorshun/tvos-sideload-apps"
+      },
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "InfusePro8_tvOS_sideload_patched.ipa",
+          "ipaURL": "https://github.com/akorshun/tvos-sideload-apps/raw/master/InfusePro8_tvOS_sideload_patched.ipa"
         }
       ]
     },
     {
       "id": "twitchunblock",
       "name": "TwitchUnblock",
-      "version": "Latest",
+      "version": "0.1.66",
       "category": "Entertainment",
       "source": "GitHub Releases",
       "sourceURL": "https://github.com/MXFia19/TwitchUnblock",
@@ -319,7 +298,7 @@
           "id": "standard",
           "name": "Standard",
           "fileName": "TwitchUnblock.ipa",
-          "ipaURL": "https://github.com/MXFia19/TwitchUnblock/releases/latest/download/TwitchUnblock.ipa"
+          "ipaURL": "https://github.com/MXFia19/TwitchUnblock/releases/download/tv-66/TwitchUnblockTV.ipa"
         }
       ]
     }

@@ -102,6 +102,17 @@ struct IPASigningView: View {
                 Toggle("Remove Extension", isOn: $removeExtension)
                     .disabled(isSigning || installationInProgress)
 
+                if !removeExtension,
+                   let selectedCertificateID,
+                   let selected = records.first(where: {
+                       $0.id == selectedCertificateID
+                   }),
+                   selected.additionalProfileFilenames.count == 1 {
+                    Text("Top Shelf extensions are detected during signing. When needed, the first saved profile is used for the main app and the second for Top Shelf. Original bundle IDs stay unchanged.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Button {
                     signIPA()
                 } label: {
@@ -245,18 +256,25 @@ struct IPASigningView: View {
 
         DispatchQueue.global(qos: .userInitiated).async {
             do {
+                // Every attempt must start from an untouched IPA. A failed
+                // signing run can leave its extracted bundle partially changed.
+                let signingWorkspace = try IPAWorkspace.prepare(
+                    from: workspace.sourceIPA
+                )
+                defer { signingWorkspace.cleanup() }
+
                 _ = try IPASigningCoordinator.sign(
-                    workspace: workspace,
+                    workspace: signingWorkspace,
                     record: record,
                     removeExtension: shouldRemoveExtension
                 )
 
-                let extracted = workspace.directory.appendingPathComponent(
+                let extracted = signingWorkspace.directory.appendingPathComponent(
                     "Extracted",
                     isDirectory: true
                 )
 
-                let packaged = workspace.directory.appendingPathComponent(
+                let packaged = signingWorkspace.directory.appendingPathComponent(
                     "Signed.ipa"
                 )
 

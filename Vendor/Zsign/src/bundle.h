@@ -52,6 +52,7 @@ private:
 
 public:
 	bool m_bIOSProfileCompatibility = false;
+	bool m_bTVOSExplicitTopShelfCompatibility = false;
 
 private:
 	bool			m_bForceSign;

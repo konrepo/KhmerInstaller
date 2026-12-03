@@ -45,12 +45,14 @@ int zsign(
 );
 
 // Sign an application with multiple provisioning profiles.
-// Every app/extension must match exactly one validated profile.
+// By default, each component uses a compatible validated profile.
+// The opt-in tvOS test can map a second explicit profile to one extension.
 int zsignMultipleProfiles(
     NSString * _Nonnull app,
     NSArray<NSString *> * _Nonnull provisionPaths,
     NSString * _Nonnull key,
     NSString * _Nonnull password,
+    bool experimentalTopShelfProfiles,
     void(^ _Nullable completionHandler)(BOOL success)
 );
 

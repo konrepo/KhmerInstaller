@@ -1724,6 +1724,7 @@ int zsignMultipleProfiles(
     NSArray<NSString *> *provisionPaths,
     NSString *key,
     NSString *password,
+    bool experimentalTopShelfProfiles,
     void(^completionHandler)(BOOL success)
 ) {
     bool success = false;
@@ -1785,6 +1786,8 @@ int zsignMultipleProfiles(
         }
 
         ZBundle bundle;
+        bundle.m_bTVOSExplicitTopShelfCompatibility =
+            experimentalTopShelfProfiles;
 
         const vector<string> emptyDylibs;
 

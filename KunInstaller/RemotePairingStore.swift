@@ -279,9 +279,7 @@ final class RemotePairingStore {
                 """
 
             case .appGroupUnavailable:
-                return """
-                KunInstaller App Group is unavailable.
-                """
+                return KhmerInstallerConfig.appGroupUnavailableMessage
             }
         }
     }
