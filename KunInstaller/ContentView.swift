@@ -44,6 +44,11 @@ struct ContentView: View {
 
     @State private var vpnStatus: NEVPNStatus = .invalid
 
+    // KI_AUTOMATIC_TUNNEL_RENEWAL
+    @State private var savedTunnelHost: String?
+    @State private var savedTunnelPort: Int?
+    @State private var tunnelUsedForInstallation = false
+
     @State private var installationStatus =
         "Idle"
 
@@ -908,9 +913,8 @@ struct ContentView: View {
 
         if record.terminal {
             if record.phase == "complete" {
-                installationInProgress = false
                 installationProgress = 1.0
-                cleanupTemporaryIPA()
+                installationStatus = "Finalizing installation"
             }
             // KI_FAILURE_RECOVERY_WAIT: Failed attempts remain locked
             // until the tunnel reports that all workers have exited.
@@ -1013,10 +1017,17 @@ struct ContentView: View {
                         expectedInstallationID:
                             expectedInstallationID
                     ) {
-                        if installationStatus == "Complete" { return }
+                        if installationStatus == "Finalizing installation" {
+                            await waitForTerminalInstallationCleanup(
+                                expectedInstallationID,
+                                succeeded: true
+                            )
+                            return
+                        }
                         if installationStatus == "Failed" {
-                            await waitForFailedInstallationCleanup(
-                                expectedInstallationID
+                            await waitForTerminalInstallationCleanup(
+                                expectedInstallationID,
+                                succeeded: false
                             )
                             return
                         }
@@ -1057,6 +1068,92 @@ struct ContentView: View {
         }
     }
 
+    // KI_RENEW_INSTALL_TUNNEL
+    @MainActor
+    private func renewTunnelForInstallation() async throws {
+        guard let host = savedTunnelHost,
+              let port = savedTunnelPort,
+              let oldSession = packetTunnelManager?.connection
+        else {
+            throw NSError(
+                domain: "KhmerInstaller.Tunnel",
+                code: 101,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Saved tunnel endpoint unavailable."
+                ]
+            )
+        }
+
+        installationStatus = "Renewing VPN"
+        installationDetail =
+            "Preparing a fresh Apple TV connection..."
+
+        installationMonitorTask?.cancel()
+        installationMonitorTask = nil
+        activeInstallationID = nil
+
+        if oldSession.status != .disconnected &&
+           oldSession.status != .invalid {
+            oldSession.stopVPNTunnel()
+        }
+
+        for _ in 0..<100 {
+            try Task.checkCancellation()
+
+            if oldSession.status == .disconnected ||
+               oldSession.status == .invalid {
+                break
+            }
+
+            try await Task.sleep(for: .milliseconds(200))
+        }
+
+        guard oldSession.status == .disconnected ||
+              oldSession.status == .invalid else {
+            throw NSError(
+                domain: "KhmerInstaller.Tunnel",
+                code: 102,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Previous VPN did not disconnect."
+                ]
+            )
+        }
+
+        packetTunnelManager = nil
+        vpnStatus = .disconnected
+
+        try await Task.sleep(for: .milliseconds(500))
+
+        try await startPacketTunnel(
+            pairingHost: host,
+            pairingPort: port
+        )
+
+        for _ in 0..<150 {
+            try Task.checkCancellation()
+
+            if packetTunnelManager?.connection.status == .connected {
+                vpnStatus = .connected
+                return
+            }
+
+            try await Task.sleep(for: .milliseconds(200))
+        }
+
+        tunnelUsedForInstallation = true
+
+        throw NSError(
+            domain: "KhmerInstaller.Tunnel",
+            code: 103,
+            userInfo: [
+                NSLocalizedDescriptionKey:
+                    "Fresh Apple TV tunnel did not connect."
+            ]
+        )
+    }
+
     @MainActor
     private func installSelectedIPA() async {
 
@@ -1077,6 +1174,22 @@ struct ContentView: View {
             return
         }
 
+        if tunnelUsedForInstallation {
+            installationInProgress = true
+
+            do {
+                try await renewTunnelForInstallation()
+            } catch {
+                tunnelUsedForInstallation = true
+                installationStatus = "Failed"
+                installationDetail =
+                    "Tunnel renewal failed: " + error.localizedDescription
+                installationProgress = nil
+                installationInProgress = false
+                return
+            }
+        }
+
         guard
             let manager = packetTunnelManager,
             let session =
@@ -1084,6 +1197,8 @@ struct ContentView: View {
                     as? NETunnelProviderSession,
             session.status == .connected
         else {
+
+            installationInProgress = false
 
             installationStatus =
                 "Waiting for VPN"
@@ -1110,6 +1225,8 @@ struct ContentView: View {
         // Wait for the Packet Tunnel to reset its previous
         // installation log before starting the monitor.
         do {
+
+            tunnelUsedForInstallation = true
 
             NSLog("KI_INSTALL_IPC: sending install request")
 
@@ -1243,48 +1360,91 @@ struct ContentView: View {
         }
     }
 
-    // KI_FAILURE_RECOVERY_POLL
-    // Never unlock an ordinary failure from JSON alone.
+    // KI_TERMINAL_RECOVERY_POLL
+    // Both successful and failed installations must wait
+    // until all tunnel installation workers have exited.
     @MainActor
-    private func waitForFailedInstallationCleanup(_ id: String) async {
+    private func waitForTerminalInstallationCleanup(
+        _ id: String,
+        succeeded: Bool
+    ) async {
+        let terminalDetail = installationDetail
+
         for _ in 0..<60 {
-            guard activeInstallationID == id, !Task.isCancelled else { return }
+            guard activeInstallationID == id,
+                  !Task.isCancelled else { return }
+
             guard let session = packetTunnelManager?.connection
-                as? NETunnelProviderSession, session.status == .connected else {
-                installationDetail = "Tunnel unavailable. Reconnect before retrying."
+                as? NETunnelProviderSession,
+                session.status == .connected else {
+                installationDetail = terminalDetail
+                    + " Tunnel unavailable. Reconnect before retrying."
                 return
             }
+
             do {
-                let request = Data(("KunInstaller Cleanup Status:" + id).utf8)
-                let data: Data? = try await withCheckedThrowingContinuation {
-                    (continuation: CheckedContinuation<Data?, Error>) in
-                    do {
-                        try session.sendProviderMessage(request) { response in
-                            continuation.resume(returning: response)
+                let request = Data(
+                    ("KunInstaller Cleanup Status:" + id).utf8
+                )
+
+                let data: Data? =
+                    try await withCheckedThrowingContinuation {
+                        (continuation: CheckedContinuation<Data?, Error>) in
+                        do {
+                            try session.sendProviderMessage(request) { response in
+                                continuation.resume(returning: response)
+                            }
+                        } catch {
+                            continuation.resume(throwing: error)
                         }
-                    } catch { continuation.resume(throwing: error) }
-                }
-                guard activeInstallationID == id, !Task.isCancelled else { return }
-                let reply = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                    }
+
+                guard activeInstallationID == id,
+                      !Task.isCancelled else { return }
+
+                let reply = data.flatMap {
+                    String(data: $0, encoding: .utf8)
+                } ?? ""
+
                 if reply == "CLEANUP_COMPLETE" {
                     cleanupTemporaryIPA()
                     activeInstallationID = nil
+                    installationStatus = succeeded
+                        ? "Complete" : "Failed"
+                    installationProgress = succeeded
+                        ? 1.0 : nil
+                    installationDetail = terminalDetail
+                        + " Cleanup complete; another IPA can be selected."
                     installationInProgress = false
-                    installationDetail = "Installation failed. Cleanup complete; another IPA can be selected."
-                    installationProgress = nil
                     return
                 }
+
                 if reply != "CLEANUP_PENDING" {
-                    installationDetail = "Cleanup unconfirmed. Reconnect before retrying."
+                    installationDetail = terminalDetail
+                        + " Cleanup unconfirmed. Reconnect before retrying."
                     return
                 }
+
+                installationDetail = terminalDetail
+                    + " Finalizing installation session..."
+
             } catch {
-                installationDetail = "Cleanup check failed. Reconnect before retrying."
+                guard activeInstallationID == id,
+                      !Task.isCancelled else { return }
+
+                installationDetail = terminalDetail
+                    + " Cleanup check failed. Reconnect before retrying."
                 return
             }
+
             try? await Task.sleep(for: .milliseconds(500))
         }
-        installationDetail = "Cleanup still pending. Reconnect before retrying."
+
+        guard activeInstallationID == id,
+              !Task.isCancelled else { return }
+
+        installationDetail = terminalDetail
+            + " Cleanup still pending. Reconnect before retrying."
     }
 
     // KI_CLEANUP_POLL_V1
@@ -1619,6 +1779,10 @@ struct ContentView: View {
             try session.startVPNTunnel(
                 options: options
             )
+
+            savedTunnelHost = pairingHost
+            savedTunnelPort = pairingPort
+            tunnelUsedForInstallation = false
 
 
 

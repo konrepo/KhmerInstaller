@@ -551,23 +551,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 self.pairingClient =
                     pairingClient
 
+                // KI_TUNNEL_READINESS_ORDER
+                self.currentRSDAddress = tunnel.serverAddress
+                self.currentRSDPort = tunnel.serverRSDPort
+
                 self.tunnelReady = true
 
 
                 self.startPacketPumps()
 
 
-                completionHandler(nil)
+
 
                 // Keep the VPN/tunnel connected, but do not begin
                 // RSD/AFC/InstallationProxy automatically.
                 // The main app explicitly starts installation through
                 // handleAppMessage("KunInstaller Install IPA").
-                self.currentRSDAddress =
-                    tunnel.serverAddress
-
-                self.currentRSDPort =
-                    tunnel.serverRSDPort
+                completionHandler(nil)
 
                 self.writeRSDDebug(
                     "TUNNEL_READY_FOR_INSTALL address=\(tunnel.serverAddress) port=\(tunnel.serverRSDPort)"
@@ -5170,6 +5170,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     } catch {
 
 
+                        if !Task.isCancelled {
+                            self.writeRSDDebug(
+                                "TUNNEL_PACKET_SEND_FAILED"
+                            )
+                        }
+
+
                         return
                     }
                 }
@@ -5219,7 +5226,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 } catch {
 
                     if !Task.isCancelled {
-
+                        self.writeRSDDebug(
+                            "TUNNEL_PACKET_RECEIVE_FAILED"
+                        )
                     }
 
                     return
