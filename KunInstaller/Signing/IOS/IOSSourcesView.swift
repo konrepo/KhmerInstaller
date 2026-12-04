@@ -18,7 +18,7 @@ struct IOSSourcesView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(store.allApps) { app in
-                        HStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 14) {
                             AsyncImage(
                                 url: app.iconURL.flatMap {
                                     URL(string: $0)
@@ -28,62 +28,91 @@ struct IOSSourcesView: View {
                                     .resizable()
                                     .scaledToFit()
                             } placeholder: {
-                                Image(systemName: "app.fill")
+                                Image(systemName: "iphone")
                                     .foregroundStyle(.secondary)
+                                    .frame(
+                                        maxWidth: .infinity,
+                                        maxHeight: .infinity
+                                    )
                             }
-                            .frame(width: 44, height: 44)
+                            .frame(width: 100, height: 60)
+                            .background(.quaternary)
                             .clipShape(
-                                RoundedRectangle(cornerRadius: 9)
+                                RoundedRectangle(cornerRadius: 10)
                             )
 
-                            VStack(alignment: .leading, spacing: 3) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 Text(app.name)
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
+                                    .font(.headline)
 
                                 if let version = app.version {
                                     Text("Version " + version)
-                                        .font(.caption2)
+                                        .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
 
-                                if let source = app.subtitle {
-                                    Text(source)
-                                        .font(.caption2)
+                                if let developer = app.developerName,
+                                   !developer.isEmpty {
+                                    Text(developer)
+                                        .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                            }
-
-                            Spacer(minLength: 4)
-
-                            Button {
-                                guard !downloader.isDownloading else {
-                                    return
                                 }
 
-                                downloadingAppID = app.id
-
-                                Task {
-                                    let url = await downloader.download(app)
-                                    downloadingAppID = nil
-
-                                    if let url {
-                                        ipaHandoff.selectIPA(url)
+                                HStack(spacing: 8) {
+                                    if let subtitle = app.subtitle {
+                                        Text(subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
                                     }
+
+                                    Spacer(minLength: 0)
+
+                                    Button {
+                                        guard !downloader.isDownloading else {
+                                            return
+                                        }
+
+                                        downloadingAppID = app.id
+
+                                        Task {
+                                            let url = await downloader.download(app)
+
+                                            downloadingAppID = nil
+
+                                            if let url {
+                                                ipaHandoff.selectIPA(url)
+                                            }
+                                        }
+                                    } label: {
+                                        Label(
+                                            downloadingAppID == app.id
+                                                && downloader.isDownloading
+                                                ? "Downloading..."
+                                                : "Download",
+                                            systemImage: "arrow.down.circle"
+                                        )
+                                        .font(.caption)
+                                        .fixedSize(
+                                            horizontal: true,
+                                            vertical: false
+                                        )
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .disabled(downloader.isDownloading)
                                 }
-                            } label: {
+
                                 if downloadingAppID == app.id
                                     && downloader.isDownloading {
-                                    ProgressView()
-                                } else {
-                                    Text("GET")
+                                    ProgressView(value: downloader.progress)
                                 }
                             }
-                            .buttonStyle(.bordered)
-                            .disabled(downloader.isDownloading)
+                            .frame(
+                                maxWidth: .infinity,
+                                alignment: .leading
+                            )
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 6)
                     }
                 }
             }
