@@ -18,100 +18,110 @@ struct IOSSourcesView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(store.allApps) { app in
-                        HStack(alignment: .top, spacing: 14) {
-                            AsyncImage(
-                                url: app.iconURL.flatMap {
-                                    URL(string: $0)
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .top, spacing: 14) {
+                                AsyncImage(
+                                    url: app.iconURL.flatMap {
+                                        URL(string: $0)
+                                    }
+                                ) { phase in
+                                    if let image = phase.image {
+                                        image
+                                            .resizable()
+                                            .scaledToFit()
+                                    } else if phase.error != nil {
+                                        Image(systemName: "iphone")
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        ProgressView()
+                                            .controlSize(.mini)
+                                    }
                                 }
-                            ) { image in
-                                image
-                                    .resizable()
-                                    .scaledToFit()
-                            } placeholder: {
-                                Image(systemName: "iphone")
-                                    .foregroundStyle(.secondary)
-                                    .frame(
-                                        maxWidth: .infinity,
-                                        maxHeight: .infinity
-                                    )
-                            }
-                            .frame(width: 100, height: 60)
-                            .background(.quaternary)
-                            .clipShape(
-                                RoundedRectangle(cornerRadius: 10)
-                            )
+                                .frame(width: 100, height: 60)
+                                .background(.quaternary)
+                                .clipShape(
+                                    RoundedRectangle(cornerRadius: 10)
+                                )
 
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(app.name)
-                                    .font(.headline)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text(app.name)
+                                        .font(.headline)
 
-                                if let version = app.version {
-                                    Text("Version " + version)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-
-                                if let developer = app.developerName,
-                                   !developer.isEmpty {
-                                    Text(developer)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-
-                                HStack(spacing: 8) {
-                                    if let subtitle = app.subtitle {
-                                        Text(subtitle)
+                                    if let version = app.version {
+                                        Text("Version " + version)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
-                                            .lineLimit(1)
                                     }
 
-                                    Spacer(minLength: 0)
-
-                                    Button {
-                                        guard !downloader.isDownloading else {
-                                            return
+                                    if let developer = app.developerName,
+                                       !developer.isEmpty {
+                                        if let link = app.developerURL,
+                                           let url = URL(string: link),
+                                           url.scheme?.lowercased() == "https",
+                                           url.host != nil {
+                                            Link(developer, destination: url)
+                                                .font(.caption)
+                                                .foregroundStyle(.blue)
+                                        } else {
+                                            Text(developer)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
                                         }
+                                    }
+                                }
 
-                                        downloadingAppID = app.id
+                                Spacer(minLength: 0)
+                            }
 
-                                        Task {
-                                            let url = await downloader.download(app)
+                            HStack(spacing: 8) {
+                                Spacer(minLength: 4)
 
-                                            downloadingAppID = nil
+                                Button {
+                                    guard !downloader.isDownloading else {
+                                        return
+                                    }
 
-                                            if let url {
-                                                ipaHandoff.selectIPA(url)
-                                            }
+                                    downloadingAppID = app.id
+
+                                    Task {
+                                        let url = await downloader.download(app)
+
+                                        downloadingAppID = nil
+
+                                        if let url {
+                                            ipaHandoff.selectIPA(url)
                                         }
-                                    } label: {
-                                        Label(
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "arrow.down.circle")
+
+                                        Text(
                                             downloadingAppID == app.id
                                                 && downloader.isDownloading
                                                 ? "Downloading..."
-                                                : "Download",
-                                            systemImage: "arrow.down.circle"
-                                        )
-                                        .font(.caption)
-                                        .fixedSize(
-                                            horizontal: true,
-                                            vertical: false
+                                                : "Download"
                                         )
                                     }
-                                    .buttonStyle(.borderless)
-                                    .disabled(downloader.isDownloading)
+                                    .font(.caption)
+                                    .foregroundStyle(.blue)
+                                    .fixedSize(
+                                        horizontal: true,
+                                        vertical: false
+                                    )
                                 }
-
-                                if downloadingAppID == app.id
-                                    && downloader.isDownloading {
-                                    ProgressView(value: downloader.progress)
-                                }
+                                .buttonStyle(.borderless)
+                                .disabled(downloader.isDownloading)
                             }
-                            .frame(
-                                maxWidth: .infinity,
-                                alignment: .leading
-                            )
+                            .padding(.leading, 114)
+
+                            if downloadingAppID == app.id
+                                && downloader.isDownloading {
+                                ProgressView(value: downloader.progress)
+                                    .padding(.leading, 114)
+                            }
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.vertical, 6)
                     }
                 }
@@ -144,7 +154,7 @@ struct IOSSourcesView: View {
                 )
             }
 
-            Section("Manage Repositories") {
+            Section("Repositories") {
                 if store.repositories.isEmpty {
                     Text("No repositories added yet")
                         .font(.caption)
@@ -203,9 +213,10 @@ struct IOSSourcesView: View {
                 (Text("Disclaimer:")
                     .bold()
                     .foregroundColor(.red)
-                + Text(" KhmerInstaller does not host, maintain, or endorse third-party repositories. Users are solely responsible for the repositories they add and the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party sources.")
+                + Text(" KhmerInstaller does not host, distribute, maintain, or endorse third-party applications or repositories. Download links and GitHub repositories are provided for reference only. Users are solely responsible for the repositories they add and the applications they download or install. KhmerInstaller is not responsible for the content, security, or reliability of third-party sources. All rights belong to their respective developers.")
                     .foregroundColor(.secondary))
                     .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)

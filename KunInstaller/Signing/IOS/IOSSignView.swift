@@ -338,7 +338,17 @@ struct IOSSignView: View {
             selectedIPAName = url.lastPathComponent
             signedIPA = nil
 
-            statusMessage = "iOS IPA imported successfully."
+            // Release the prior installation session only after
+            // its IPA download and installation handoff finished.
+            if installation.isRunning &&
+               installation.downloadCompleted &&
+               installation.handoffOpened {
+                installation.stop()
+            }
+
+            statusMessage = installation.isRunning
+                ? "Previous installation session is still active. Complete or stop it before signing another IPA."
+                : "iOS IPA imported successfully."
             isError = false
         } catch {
             statusMessage = "Unable to import IPA: " +

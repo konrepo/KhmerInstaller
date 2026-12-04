@@ -20,6 +20,7 @@ struct IOSSourceApp: Codable, Identifiable, Hashable {
     let name: String
     let bundleIdentifier: String
     let developerName: String?
+    let developerURL: String?
     let subtitle: String?
     let localizedDescription: String?
     let iconURL: String?
@@ -30,6 +31,7 @@ struct IOSSourceApp: Codable, Identifiable, Hashable {
         case name
         case bundleIdentifier
         case developerName
+        case developerURL
         case subtitle
         case localizedDescription
         case iconURL

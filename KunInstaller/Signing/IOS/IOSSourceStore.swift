@@ -192,11 +192,15 @@ final class IOSSourceStore: ObservableObject {
                 ?? "library." + appID
 
             let developerName: String?
+            let developerURL: String?
 
             if let developer = raw["developer"] as? [String: Any] {
                 developerName = developer["name"] as? String
+                developerURL = (developer["url"] as? String)
+                    ?? (raw["sourceURL"] as? String)
             } else {
                 developerName = raw["developer"] as? String
+                developerURL = raw["sourceURL"] as? String
             }
 
             for variant in variants {
@@ -223,6 +227,7 @@ final class IOSSourceStore: ObservableObject {
                         name: displayName,
                         bundleIdentifier: bundleID,
                         developerName: developerName,
+                        developerURL: developerURL,
                         subtitle: raw["source"] as? String,
                         localizedDescription: nil,
                         iconURL: raw["iconURL"] as? String,
@@ -313,6 +318,9 @@ final class IOSSourceStore: ObservableObject {
                 name: name,
                 bundleIdentifier: bundleID,
                 developerName: raw["developerName"] as? String,
+                developerURL:
+                    (raw["developerURL"] as? String)
+                    ?? (raw["website"] as? String),
                 subtitle: raw["subtitle"] as? String,
                 localizedDescription:
                     raw["localizedDescription"] as? String,
