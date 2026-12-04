@@ -8,6 +8,25 @@ final class IOSSourceStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
 
+    @Published private(set) var catalogApps: [IOSSourceApp] = []
+    @Published private(set) var featuredRepositories: [IOSSourceRepository] = []
+    @Published var catalogErrorMessage: String?
+
+    var allApps: [IOSSourceApp] {
+        let combined = catalogApps
+            + featuredRepositories.flatMap { $0.apps }
+            + repositories.flatMap { $0.apps }
+
+        var seen = Set<String>()
+
+        return combined
+            .filter { seen.insert($0.downloadURL).inserted }
+            .sorted {
+                $0.name.localizedStandardCompare($1.name)
+                    == .orderedAscending
+            }
+    }
+
     private let storageKey = "KhmerInstaller.iOS.SourceURLs"
 
     init() {
@@ -48,12 +67,38 @@ final class IOSSourceStore: ObservableObject {
     }
 
     func refreshAll() async {
-        let urls = savedURLs
-        guard !urls.isEmpty else { return }
+        guard !isLoading else { return }
 
         isLoading = true
         defer { isLoading = false }
 
+        do {
+            let catalog = try await fetchBuiltInCatalog()
+
+            catalogApps = catalog.apps
+
+            var featured: [IOSSourceRepository] = []
+            var featuredFailures = 0
+
+            for url in catalog.sources {
+                do {
+                    featured.append(try await fetchRepository(url))
+                } catch {
+                    featuredFailures += 1
+                }
+            }
+
+            featuredRepositories = featured
+
+            catalogErrorMessage = featuredFailures > 0
+                ? "\\(featuredFailures) featured source(s) failed to load."
+                : nil
+        } catch {
+            catalogErrorMessage = "Unable to load iOS app library: "
+                + error.localizedDescription
+        }
+
+        let urls = savedURLs
         var refreshed: [IOSSourceRepository] = []
         var failures = 0
 
@@ -67,15 +112,19 @@ final class IOSSourceStore: ObservableObject {
                 refreshed.append(try await fetchRepository(url))
             } catch {
                 failures += 1
-                if let existing = repositories.first(where: { $0.url == text }) {
+
+                if let existing = repositories.first(
+                    where: { $0.url == text }
+                ) {
                     refreshed.append(existing)
                 }
             }
         }
 
         repositories = refreshed
+
         errorMessage = failures > 0
-            ? "\(failures) repository refresh(es) failed."
+            ? "\\(failures) repository refresh(es) failed."
             : nil
     }
 
@@ -93,32 +142,199 @@ final class IOSSourceStore: ObservableObject {
         }
     }
 
-    private func fetchRepository(_ url: URL) async throws -> IOSSourceRepository {
+    private func fetchBuiltInCatalog() async throws -> (
+        apps: [IOSSourceApp],
+        sources: [URL]
+    ) {
+        let url = URL(
+            string: "https://raw.githubusercontent.com/"
+                + "konrepo/KhmerInstaller/main/AppLibrary/apps-ios.json"
+        )!
+
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 30
+        )
+
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+
+        let (data, response) = try await URLSession.shared.data(
+            for: request
+        )
+
+        guard let http = response as? HTTPURLResponse,
+              http.statusCode == 200,
+              data.count <= 1_000_000,
+              let root = try JSONSerialization.jsonObject(
+                  with: data
+              ) as? [String: Any],
+              root["schemaVersion"] as? Int == 1,
+              (root["platform"] as? String)?.lowercased() == "ios",
+              let rawApps = root["apps"] as? [[String: Any]]
+        else {
+            throw URLError(.cannotParseResponse)
+        }
+
+        var apps: [IOSSourceApp] = []
+
+        for raw in rawApps {
+            guard let name = raw["name"] as? String,
+                  !name.isEmpty,
+                  let variants = raw["variants"] as? [[String: Any]]
+            else {
+                continue
+            }
+
+            let appID = raw["id"] as? String ?? name
+
+            let bundleID = raw["bundleIdentifier"] as? String
+                ?? "library." + appID
+
+            let developerName: String?
+
+            if let developer = raw["developer"] as? [String: Any] {
+                developerName = developer["name"] as? String
+            } else {
+                developerName = raw["developer"] as? String
+            }
+
+            for variant in variants {
+                guard let downloadURL = variant["ipaURL"] as? String,
+                      let ipaURL = URL(string: downloadURL),
+                      ipaURL.scheme?.lowercased() == "https",
+                      ipaURL.host != nil
+                else {
+                    continue
+                }
+
+                let variantName = variant["name"] as? String ?? ""
+
+                let displayName: String
+
+                if variants.count > 1 && !variantName.isEmpty {
+                    displayName = name + " (" + variantName + ")"
+                } else {
+                    displayName = name
+                }
+
+                apps.append(
+                    IOSSourceApp(
+                        name: displayName,
+                        bundleIdentifier: bundleID,
+                        developerName: developerName,
+                        subtitle: raw["source"] as? String,
+                        localizedDescription: nil,
+                        iconURL: raw["iconURL"] as? String,
+                        version: raw["version"] as? String,
+                        downloadURL: downloadURL
+                    )
+                )
+            }
+        }
+
+        var sources: [URL] = []
+
+        if let entries = root["sources"] as? [[String: Any]] {
+            for entry in entries {
+                guard let text = entry["url"] as? String,
+                      let sourceURL = URL(string: text),
+                      sourceURL.scheme?.lowercased() == "https",
+                      sourceURL.host != nil
+                else {
+                    continue
+                }
+
+                sources.append(sourceURL)
+            }
+        }
+
+        guard !apps.isEmpty || !sources.isEmpty else {
+            throw URLError(.cannotParseResponse)
+        }
+
+        return (apps, sources)
+    }
+
+    private func fetchRepository(
+        _ url: URL
+    ) async throws -> IOSSourceRepository {
         var request = URLRequest(url: url)
         request.timeoutInterval = 30
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        request.setValue(
+            "application/json",
+            forHTTPHeaderField: "Accept"
+        )
+
+        let (data, response) = try await URLSession.shared.data(
+            for: request
+        )
 
         guard let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
-              data.count <= 10_000_000 else {
-            throw URLError(.badServerResponse)
+              data.count <= 10_000_000,
+              let root = try JSONSerialization.jsonObject(
+                  with: data
+              ) as? [String: Any],
+              let name = root["name"] as? String,
+              !name.isEmpty,
+              let entries = root["apps"] as? [[String: Any]]
+        else {
+            throw URLError(.cannotParseResponse)
         }
 
-        let feed = try JSONDecoder().decode(IOSSourceFeed.self, from: data)
+        let apps: [IOSSourceApp] = entries.compactMap { raw in
+            guard let name = raw["name"] as? String,
+                  let bundleID = raw["bundleIdentifier"] as? String
+            else {
+                return nil
+            }
 
-        guard !feed.name.isEmpty else {
+            // Supports both flat downloadURL entries and
+            // AltStore-style versions arrays.
+            let versions = raw["versions"] as? [[String: Any]] ?? []
+
+            let versionEntry = versions.first(where: {
+                $0["downloadURL"] as? String != nil
+            })
+
+            guard let downloadURL =
+                    (raw["downloadURL"] as? String)
+                    ?? (versionEntry?["downloadURL"] as? String),
+                  let ipaURL = URL(string: downloadURL),
+                  ipaURL.scheme?.lowercased() == "https",
+                  ipaURL.host != nil
+            else {
+                return nil
+            }
+
+            return IOSSourceApp(
+                name: name,
+                bundleIdentifier: bundleID,
+                developerName: raw["developerName"] as? String,
+                subtitle: raw["subtitle"] as? String,
+                localizedDescription:
+                    raw["localizedDescription"] as? String,
+                iconURL: raw["iconURL"] as? String,
+                version: (raw["version"] as? String)
+                    ?? (versionEntry?["version"] as? String),
+                downloadURL: downloadURL
+            )
+        }
+
+        guard !apps.isEmpty else {
             throw URLError(.cannotParseResponse)
         }
 
         return IOSSourceRepository(
             url: url.absoluteString,
-            name: feed.name,
-            identifier: feed.identifier,
-            iconURL: feed.iconURL,
-            website: feed.website,
-            apps: feed.apps
+            name: name,
+            identifier: root["identifier"] as? String,
+            iconURL: root["iconURL"] as? String,
+            website: root["website"] as? String,
+            apps: apps
         )
     }
+
 }

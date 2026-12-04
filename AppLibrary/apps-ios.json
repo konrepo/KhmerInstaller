@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "platform": "iOS",
+  "apps": [
+    {
+      "id": "vortx",
+      "name": "VortX",
+      "version": "0.5.7",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/VortXTV/VortX",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/VortX.png",
+      "variants": [
+        {
+          "id": "standard",
+          "name": "standard",
+          "fileName": "VortX.ipa",
+          "ipaURL": "https://github.com/VortXTV/VortX/releases/download/v0.5.7/VortX-iOS-v0.5.7-ci.ipa"
+        }
+      ],
+      "developer": {
+        "name": "VortXTV",
+        "url": "https://github.com/VortXTV/VortX"
+      }
+    },
+    {
+      "id": "stremio",
+      "name": "Stremio",
+      "version": "2.1.3b28",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/gorlev/stremio-altstore",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Stremio.png",
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "stremio.ipa",
+          "ipaURL": "https://dl.strem.io/apple/2.1.3b28/ios/stremio_iOS.ipa"
+        }
+      ],
+      "developer": {
+        "name": "gorlev",
+        "url": "https://github.com/gorlev/stremio-altstore"
+      }
+    },
+    {
+      "id": "nuvioen",
+      "name": "Nuvio-Enhanced",
+      "version": "1.0.0",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/NuvioTV.png",
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "Nuvio-Enhanced.ipa",
+          "ipaURL": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/download/1.0.0/nuvio-1.0.0-enhanced-release.ipa"
+        }
+      ],
+      "developer": {
+        "name": "luqmanfadlli",
+        "url": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced"
+      }
+    },
+    {
+      "id": "nuvio",
+      "name": "Nuvio",
+      "version": "1.0.0",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/NuvioMedia/NuvioMobile",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/NuvioTV.png",
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "Nuvio.ipa",
+          "ipaURL": "https://github.com/NuvioMedia/NuvioMobile/releases/download/1.0.1/nuvio-1.0.1-full-release.ipa"
+        }
+      ],
+      "developer": {
+        "name": "NuvioMedia",
+        "url": "https://github.com/NuvioMedia/NuvioMobile"
+      }
+    },
+    {
+      "id": "auroa",
+      "name": "Auroa",
+      "version": "1.2.1",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/Dqmbbb/Auroa-releases",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/auroa.png",
+      "developer": {
+        "name": "Dqmbbb",
+        "url": "https://github.com/Dqmbbb/Auroa-releases"
+      },
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "Auroa.ipa",
+          "ipaURL": "https://github.com/Dqmbbb/Auroa-releases/releases/download/IOSV1.2.1/Auroa.v1.2.1.IOS.ipa"
+        }
+      ]
+    },
+    {
+      "id": "twitchunblock",
+      "name": "TwitchUnblock",
+      "version": "1.7.3",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/MXFia19/TwitchUnblock",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/TwitchUnblock.png",
+      "developer": {
+        "name": "MXFia19",
+        "url": "https://github.com/MXFia19/TwitchUnblock"
+      },
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "TwitchUnblock.ipa",
+          "ipaURL": "https://github.com/MXFia19/TwitchUnblock/releases/download/nightly-447/TwitchUnblock.ipa"
+        }
+      ]
+    }
+  ]
+}

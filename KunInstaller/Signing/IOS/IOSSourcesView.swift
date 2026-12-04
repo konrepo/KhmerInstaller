@@ -5,9 +5,89 @@ struct IOSSourcesView: View {
     @EnvironmentObject private var ipaHandoff: IOSIPAHandoff
     @StateObject private var store = IOSSourceStore()
     @State private var repositoryURL = ""
+    @StateObject private var downloader = IOSSourceDownloader()
+    @State private var downloadingAppID: String?
 
     var body: some View {
         Form {
+            Section("iOS Apps") {
+                if store.allApps.isEmpty {
+                    Text(store.isLoading
+                         ? "Loading apps..."
+                         : "No apps available.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.allApps) { app in
+                        HStack(spacing: 12) {
+                            AsyncImage(
+                                url: app.iconURL.flatMap {
+                                    URL(string: $0)
+                                }
+                            ) { image in
+                                image
+                                    .resizable()
+                                    .scaledToFit()
+                            } placeholder: {
+                                Image(systemName: "app.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 44, height: 44)
+                            .clipShape(
+                                RoundedRectangle(cornerRadius: 9)
+                            )
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(app.name)
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+
+                                if let version = app.version {
+                                    Text("Version " + version)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                if let source = app.subtitle {
+                                    Text(source)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
+
+                            Spacer(minLength: 4)
+
+                            Button {
+                                guard !downloader.isDownloading else {
+                                    return
+                                }
+
+                                downloadingAppID = app.id
+
+                                Task {
+                                    let url = await downloader.download(app)
+                                    downloadingAppID = nil
+
+                                    if let url {
+                                        ipaHandoff.selectIPA(url)
+                                    }
+                                }
+                            } label: {
+                                if downloadingAppID == app.id
+                                    && downloader.isDownloading {
+                                    ProgressView()
+                                } else {
+                                    Text("GET")
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(downloader.isDownloading)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+
             Section("Add Repository") {
                 TextField(
                     "https://example.com/apps.json",
@@ -35,7 +115,7 @@ struct IOSSourcesView: View {
                 )
             }
 
-            Section("Repositories") {
+            Section("Manage Repositories") {
                 if store.repositories.isEmpty {
                     Text("No repositories added yet")
                         .font(.caption)
@@ -75,6 +155,14 @@ struct IOSSourcesView: View {
                 }
             }
 
+            if let catalogError = store.catalogErrorMessage {
+                Section {
+                    Text(catalogError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+
             if let error = store.errorMessage {
                 Section {
                     Text(error)
@@ -93,6 +181,23 @@ struct IOSSourcesView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
+        }
+        .alert(
+            "Download Error",
+            isPresented: Binding(
+                get: { downloader.errorMessage != nil },
+                set: {
+                    if !$0 {
+                        downloader.errorMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                downloader.errorMessage = nil
+            }
+        } message: {
+            Text(downloader.errorMessage ?? "")
         }
         .navigationTitle("Sources")
         .toolbar {

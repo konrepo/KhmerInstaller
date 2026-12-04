@@ -14,13 +14,13 @@
         {
           "id": "full",
           "name": "Full",
-          "fileName": "VortX-tvOS-v0.5.7-ci.ipa",
+          "fileName": "VortX-tvOS.ipa",
           "ipaURL": "https://github.com/VortXTV/VortX/releases/download/v0.5.7/VortX-tvOS-v0.5.7-ci.ipa"
         },
         {
           "id": "lite",
           "name": "Lite",
-          "fileName": "VortX-tvOS-lite-v0.5.7-ci.ipa",
+          "fileName": "VortX-tvOS-lite.ipa",
           "ipaURL": "https://github.com/VortXTV/VortX/releases/download/v0.5.7/VortX-tvOS-lite-v0.5.7-ci.ipa"
         }
       ],
@@ -34,8 +34,8 @@
       "name": "Stremio",
       "version": "2.1.3b28",
       "category": "Entertainment",
-      "source": "Official Download",
-      "sourceURL": "https://www.stremio.com",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/gorlev/stremio-altstore",
       "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Stremio.png",
       "variants": [
         {
@@ -46,8 +46,8 @@
         }
       ],
       "developer": {
-        "name": "Stremio",
-        "url": "https://www.stremio.com"
+        "name": "gorlev",
+        "url": "https://github.com/gorlev/stremio-altstore"
       }
     },
     {
@@ -62,7 +62,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "NuvioTV-3.5.5-unsigned-release.ipa",
+          "fileName": "NuvioTV.ipa",
           "ipaURL": "https://github.com/bobsupra/NuvioTVOS/releases/download/tvos-beta-3.5.5/NuvioTV-3.5.5-unsigned-release.ipa"
         }
       ],
@@ -83,7 +83,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "OrivioTV-V0.17.Sideloadly.ipa",
+          "fileName": "OrivioTV.ipa",
           "ipaURL": "https://github.com/prehakanson-art/OrivioTVAppleTV/releases/download/v0.17/OrivioTV-V0.17.Sideloadly.ipa"
         }
       ],
@@ -104,34 +104,13 @@
         {
           "id": "hdr",
           "name": "HDR",
-          "fileName": "mutube_4.54.01_hdr.ipa",
+          "fileName": "mutube.ipa",
           "ipaURL": "https://file.garden/aGfhNpTdVktTM-Pp/mutube_4.54.01_hdr.ipa"
         }
       ],
       "developer": {
         "name": "Exaphis",
         "url": "https://github.com/Exaphis/mutube"
-      }
-    },
-    {
-      "id": "orbrisa",
-      "name": "Orbrisa Web",
-      "version": "1.1.0-beta.2",
-      "category": "Browser",
-      "source": "GitHub Releases",
-      "sourceURL": "https://github.com/fdm96/Orbrisa",
-      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Orbrisa.png",
-      "variants": [
-        {
-          "id": "standard",
-          "name": "Standard",
-          "fileName": "Orbrisa-1.1.0-Beta-2-unsigned.ipa",
-          "ipaURL": "https://github.com/fdm96/Orbrisa/releases/download/v1.1.0-beta.2/Orbrisa-1.1.0-Beta-2-unsigned.ipa"
-        }
-      ],
-      "developer": {
-        "name": "fdm96",
-        "url": "https://github.com/fdm96/Orbrisa"
       }
     },
     {
@@ -150,7 +129,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "Aerio_tvOS_1.8.45.ipa",
+          "fileName": "Aerio_tvOS.ipa",
           "ipaURL": "https://github.com/jonzey231/AerioTV/releases/download/v1.8.45/Aerio_tvOS_1.8.45.ipa"
         }
       ]
@@ -171,7 +150,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "org.xbmc.kodi-tvos_21.3-tvos.ipa",
+          "fileName": "kodi-tvos.ipa",
           "ipaURL": "https://1.uploadlinks.com/file/uploadlinks/org.xbmc.kodi-tvos_21.3-tvos.ipa"
         }
       ]
@@ -192,7 +171,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "Kodi-DexHub-v22.30-Aether7.62.1-unsigned-20261112-174859.ipa",
+          "fileName": "Kodi-DexHub.ipa",
           "ipaURL": "https://github.com/6ahd/Kodi-tvOS/releases/download/v22.30/Kodi-DexHub-v22.30-Aether7.62.1-unsigned-20261112-174859.ipa"
         }
       ]
@@ -213,10 +192,52 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "NuvioTV.ipa",
+          "fileName": "youngchrisNuvioTV.ipa",
           "ipaURL": "https://github.com/youngchris29-art/NuvioTV/releases/download/tvos-v0.3.0-beta.26/NuvioTV.ipa"
         }
       ]
+    },
+    {
+      "id": "auroa",
+      "name": "AuroaTV",
+      "version": "1.2.1",
+      "category": "Entertainment",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/Dqmbbb/Auroa-releases",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/auroa.png",
+      "developer": {
+        "name": "Dqmbbb",
+        "url": "https://github.com/Dqmbbb/Auroa-releases"
+      },
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "AuroaTV.ipa",
+          "ipaURL": "https://github.com/Dqmbbb/Auroa-releases/releases/download/V1.2.1/Auroa.v1.2.1.ipa"
+        }
+      ]
+    },
+    {
+      "id": "orbrisa",
+      "name": "Orbrisa Web",
+      "version": "1.1.0-beta.2",
+      "category": "Browser",
+      "source": "GitHub Releases",
+      "sourceURL": "https://github.com/fdm96/Orbrisa",
+      "iconURL": "https://raw.githubusercontent.com/konrepo/KhmerInstaller/main/AppLibrary/Icons/Orbrisa.png",
+      "variants": [
+        {
+          "id": "standard",
+          "name": "Standard",
+          "fileName": "Orbrisa.ipa",
+          "ipaURL": "https://github.com/fdm96/Orbrisa/releases/download/v1.1.0-beta.2/Orbrisa-1.1.0-Beta-2-unsigned.ipa"
+        }
+      ],
+      "developer": {
+        "name": "fdm96",
+        "url": "https://github.com/fdm96/Orbrisa"
+      }
     },
     {
       "id": "cloudnow",
@@ -255,7 +276,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "debrify-v0.11.3-alpha.1-tvos-unsigned.ipa",
+          "fileName": "debrify.ipa",
           "ipaURL": "https://github.com/varunsalian/debrify/releases/download/v0.11.3-alpha.1/debrify-v0.11.3-alpha.1-tvos-unsigned.ipa"
         }
       ]
@@ -276,7 +297,7 @@
         {
           "id": "standard",
           "name": "Standard",
-          "fileName": "InfusePro8_tvOS_sideload_patched.ipa",
+          "fileName": "InfusePro8_tvOS.ipa",
           "ipaURL": "https://github.com/akorshun/tvos-sideload-apps/raw/master/InfusePro8_tvOS_sideload_patched.ipa"
         }
       ]
