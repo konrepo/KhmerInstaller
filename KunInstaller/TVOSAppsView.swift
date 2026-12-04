@@ -29,7 +29,12 @@ struct TVOSAppsView: View {
                             }
 
                             if let catalog {
-                            ForEach(catalog.apps) { app in
+                            ForEach(
+                                catalog.apps.sorted {
+                                    $0.name.localizedStandardCompare($1.name)
+                                        == .orderedAscending
+                                }
+                            ) { app in
                                 TVOSAppRow(
                                     app: app,
                                     isDownloading: downloader.isDownloading,
