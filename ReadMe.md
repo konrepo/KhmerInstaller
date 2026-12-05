@@ -52,7 +52,7 @@ Download the unsigned IPA from [GitHub Releases](https://github.com/konrepo/Khme
 
 | Version | Build | Requirements |
 |---|---|---|
-| 2.1 | 10 | iOS 18.0 or later |
+| 2.3 | 12 | iOS 18.0 or later |
 
 Sign the IPA using your own compatible credentials before installing it. See the signing instructions below.
 
@@ -105,7 +105,16 @@ Other devices may work but have not been officially tested.
 
 The Packet Tunnel Bundle ID is automatically derived from `APP_BUNDLE_ID`. Both targets share the configured App Group.
 
-## Signing Requirements
+## How-To Guide
+
+KhmerInstaller requires two provisioning profiles for full functionality.
+
+If you have an Apple Developer account and need help creating
+the required App IDs, App Group, and provisioning profiles,
+follow the guide below:
+
+- [How to Create Provisioning Profiles](HOW-TO.md)
+
 
 ### Signing KhmerInstaller
 
