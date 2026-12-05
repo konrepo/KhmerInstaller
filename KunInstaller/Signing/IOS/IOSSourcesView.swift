@@ -7,17 +7,26 @@ struct IOSSourcesView: View {
     @State private var repositoryURL = ""
     @StateObject private var downloader = IOSSourceDownloader()
     @State private var downloadingAppID: String?
+    @State private var searchText = ""
 
     var body: some View {
+        let allApps = store.allApps
+        let filteredApps = filterIOSSourceApps(
+            allApps, query: searchText
+        )
+
         Form {
             Section("iOS Apps") {
-                if store.allApps.isEmpty {
+                if allApps.isEmpty {
                     Text(store.isLoading
                          ? "Loading apps..."
                          : "No apps available.")
                         .foregroundStyle(.secondary)
+                } else if filteredApps.isEmpty {
+                    Text("No matching apps.")
+                        .foregroundStyle(.secondary)
                 } else {
-                    ForEach(store.allApps) { app in
+                    ForEach(filteredApps) { app in
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(alignment: .top, spacing: 14) {
                                 AsyncImage(
@@ -240,6 +249,11 @@ struct IOSSourcesView: View {
             Text(downloader.errorMessage ?? "")
         }
         .navigationTitle("Sources")
+        .searchable(
+            text: $searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search apps"
+        )
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -258,11 +272,16 @@ private struct IOSSourceAppsView: View {
     @EnvironmentObject private var ipaHandoff: IOSIPAHandoff
     @StateObject private var downloader = IOSSourceDownloader()
     @State private var downloadingAppID: String?
+    @State private var searchText = ""
 
     let repository: IOSSourceRepository
 
     var body: some View {
-        List(repository.apps) { app in
+        let filteredApps = filterIOSSourceApps(
+            repository.apps, query: searchText
+        )
+
+        List(filteredApps) { app in
             VStack(alignment: .leading, spacing: 5) {
                 Text(app.name)
                     .font(.headline)
@@ -320,7 +339,19 @@ private struct IOSSourceAppsView: View {
             }
             .padding(.vertical, 5)
         }
+        .overlay {
+            if filteredApps.isEmpty && !searchText.isEmpty {
+                Text("No matching apps.")
+                    .foregroundStyle(.secondary)
+                    .allowsHitTesting(false)
+            }
+        }
         .navigationTitle(repository.name)
+        .searchable(
+            text: $searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search apps"
+        )
         .alert(
             "Download Error",
             isPresented: Binding(
@@ -334,5 +365,23 @@ private struct IOSSourceAppsView: View {
         } message: {
             Text(downloader.errorMessage ?? "")
         }
+    }
+}
+
+
+private func filterIOSSourceApps(
+    _ apps: [IOSSourceApp],
+    query: String
+) -> [IOSSourceApp] {
+    let text = query.trimmingCharacters(
+        in: .whitespacesAndNewlines
+    )
+
+    guard !text.isEmpty else { return apps }
+
+    return apps.filter { app in
+        app.name.localizedStandardContains(text)
+            || app.bundleIdentifier.localizedStandardContains(text)
+            || (app.developerName ?? "").localizedStandardContains(text)
     }
 }

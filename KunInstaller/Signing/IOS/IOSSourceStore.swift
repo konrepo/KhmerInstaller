@@ -278,7 +278,7 @@ final class IOSSourceStore: ObservableObject {
 
         guard let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
-              data.count <= 10_000_000,
+              data.count <= 50_000_000,
               let root = try JSONSerialization.jsonObject(
                   with: data
               ) as? [String: Any],
