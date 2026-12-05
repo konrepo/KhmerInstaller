@@ -15,6 +15,9 @@
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0-orange" alt="GPL-3.0">
     </a>
+    <a href="HOW-TO.md">
+      <img src="https://img.shields.io/badge/How--To-Guide-blue" alt="How-To Guide">
+    </a>
     <a href="https://ko-fi.com/thedevilz">
       <img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=kofi&logoColor=white" alt="Support on Ko-fi">
     </a>
