@@ -3,6 +3,7 @@
 ## Requirements
 
 - Active Apple Developer Program membership
+- Use explicit Bundle IDs when signing KhmerInstaller itself.
 - 1 Apple Distribution `.p12` signing certificate and its password
 - 1 provisioning profile for the main application
 - 1 provisioning profile for the Packet Tunnel extension
@@ -40,7 +41,6 @@ Enable the following capabilities:
 
 Click **Continue → Register**.
 
-If necessary, reopen the registered App ID to configure and assign the App Group.
 
 ### Step 3: Create the Packet Tunnel App ID
 
@@ -57,14 +57,6 @@ Enable the following capabilities:
 
 Click **Continue → Register**.
 
-If necessary, reopen the registered App ID to configure and assign the App Group.
-
-**Important:**
-
-- Both App IDs must use the same App Group.
-- Both App IDs must have Network Extensions enabled.
-- The Packet Tunnel Bundle ID must end with `.KunInstallerTunnel`.
-- Do not use wildcard Bundle IDs.
 
 ---
 
@@ -102,8 +94,7 @@ Save the downloaded `.mobileprovision` file.
 
 You should now have the following:
 
-- `YourCertificate.p12`
-- Your `.p12` certificate password
+- Your `.p12` signing certificate and its password
 - `KhmerInstaller_Main.mobileprovision`
 - `KhmerInstaller_Tunnel.mobileprovision`
 - KhmerInstaller unsigned IPA
@@ -115,14 +106,3 @@ Open Terminal on your Mac, navigate to the extracted KhmerInstaller directory, a
 `bash Scripts/sign-ipa.sh`
 
 Follow the on-screen instructions to sign your IPA.
-
----
-
-## Important Notes
-
-- Both provisioning profiles must belong to the same Apple Developer Team.
-- Both provisioning profiles must use the same signing certificate and registered devices.
-- Both provisioning profiles must contain the Packet Tunnel entitlement and share the same App Group.
-- A standard wildcard provisioning profile is not sufficient for full KhmerInstaller functionality.
-- If you modify any App ID capabilities, regenerate and download the corresponding provisioning profiles.
-- Never publicly share your `.p12` certificate, password, or provisioning profiles.
