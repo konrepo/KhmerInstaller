@@ -10,6 +10,7 @@ struct TVOSAppsView: View {
     @State private var catalog: TVOSAppCatalog?
     @StateObject private var sourceStore = TVOSSourceStore()
     @State private var repositoryURL = ""
+    @State private var searchText = ""
     @State private var isLoading = false
     @State private var errorMessage: String?
     @StateObject private var downloader = TVOSAppDownloader()
@@ -17,6 +18,8 @@ struct TVOSAppsView: View {
     @State private var downloadMessage: String?
 
     var body: some View {
+        let apps = visibleApps
+
         NavigationStack {
             Group {
                     ScrollViewReader { proxy in
@@ -28,41 +31,45 @@ struct TVOSAppsView: View {
                                 }
                             }
 
-                            if let catalog {
-                            ForEach(
-                                catalog.apps.sorted {
-                                    $0.name.localizedStandardCompare($1.name)
-                                        == .orderedAscending
-                                }
-                            ) { app in
-                                TVOSAppRow(
-                                    app: app,
-                                    isDownloading: downloader.isDownloading,
-                                    downloadingVariantKey: downloadingVariantKey,
-                                    progress: downloader.progress,
-                                    onDownload: { variant in
-                                        Task {
-                                            await downloadIPA(
-                                                variant,
-                                                appID: app.id
-                                            )
-                                        }
-                                    },
-                                    onCancel: {
-                                        downloader.cancel()
+                            Section("tvOS Apps") {
+                                if !apps.isEmpty {
+                                    ForEach(apps) { app in
+                                        TVOSAppRow(
+                                            app: app,
+                                            isDownloading: downloader.isDownloading,
+                                            downloadingVariantKey: downloadingVariantKey,
+                                            progress: downloader.progress,
+                                            onDownload: { variant in
+                                                Task {
+                                                    await downloadIPA(
+                                                        variant,
+                                                        appID: app.id
+                                                    )
+                                                }
+                                            },
+                                            onCancel: {
+                                                downloader.cancel()
+                                            }
+                                        )
+                                        .id(app.id)
                                     }
-                                )
-                                .id(app.id)
-                            }
-                            } else if isLoading {
-                                ProgressView("Loading tvOS Apps...")
-                            } else if let errorMessage {
-                                Text(errorMessage)
-                                    .font(.caption)
-                                    .foregroundStyle(.red)
-                            } else {
-                                Text("No built-in apps available.")
-                                    .foregroundStyle(.secondary)
+                                } else if isLoading || sourceStore.isLoading {
+                                    ProgressView("Loading tvOS Apps...")
+                                } else if searchText.trimmingCharacters(
+                                    in: .whitespacesAndNewlines
+                                ).isEmpty {
+                                    Text("No tvOS apps available.")
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("No matching apps.")
+                                        .foregroundStyle(.secondary)
+                                }
+
+                                if catalog == nil, let errorMessage {
+                                    Text(errorMessage)
+                                        .font(.caption)
+                                        .foregroundStyle(.red)
+                                }
                             }
 
                             Section("Add Repository") {
@@ -184,6 +191,11 @@ struct TVOSAppsView: View {
                     }
             }
             .navigationTitle("tvOS Apps")
+            .searchable(
+                text: $searchText,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search apps"
+            )
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -197,6 +209,99 @@ struct TVOSAppsView: View {
             .task {
                 await loadCatalog()
             }
+        }
+    }
+
+    private var visibleApps: [TVOSCatalogApp] {
+        let query = searchText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        let builtIn = catalog?.apps ?? []
+
+        var seenURLs = Set(
+            builtIn.flatMap {
+                $0.variants.map {
+                    $0.ipaURL.absoluteString
+                }
+            }
+        )
+
+        var apps = builtIn.filter { app in
+            matchesTVOSSearch(
+                query,
+                fields: [
+                    app.name,
+                    app.id,
+                    app.developer?.name ?? ""
+                ] + app.variants.map { $0.name }
+            )
+        }
+
+        for repository in sourceStore.repositories {
+            for app in repository.apps {
+                guard let url = tvOSRepositoryHTTPSURL(
+                    app.downloadURL
+                ),
+                seenURLs.insert(url.absoluteString).inserted
+                else {
+                    continue
+                }
+
+                guard matchesTVOSSearch(
+                    query,
+                    fields: [
+                        app.name,
+                        app.bundleIdentifier,
+                        app.developerName ?? ""
+                    ]
+                ) else {
+                    continue
+                }
+
+                let stableID = "repository-" +
+                    Data(app.id.utf8).base64EncodedString()
+
+                let developer = app.developerName.map {
+                    TVOSAppDeveloper(
+                        name: $0,
+                        url: tvOSRepositoryHTTPSURL(
+                            app.developerURL
+                        )
+                    )
+                }
+
+                apps.append(
+                    TVOSCatalogApp(
+                        id: stableID,
+                        name: app.name,
+                        developer: developer,
+                        description: app.localizedDescription,
+                        version: app.version ?? "",
+                        category: "Repository",
+                        source: repository.name,
+                        sourceURL: tvOSRepositoryHTTPSURL(
+                            repository.url
+                        ),
+                        iconURL: tvOSRepositoryHTTPSURL(
+                            app.iconURL
+                        ),
+                        variants: [
+                            TVOSAppVariant(
+                                id: "download",
+                                name: app.name,
+                                fileName: "Application.ipa",
+                                ipaURL: url
+                            )
+                        ]
+                    )
+                )
+            }
+        }
+
+        return apps.sorted {
+            $0.name.localizedStandardCompare($1.name)
+                == .orderedAscending
         }
     }
 
@@ -271,13 +376,29 @@ private struct TVOSSourceAppsView: View {
     @EnvironmentObject private var ipaHandoff: TVOSIPAHandoff
     @StateObject private var downloader = TVOSAppDownloader()
     @State private var downloadingAppID: String?
+    @State private var searchText = ""
     @State private var downloadError: String?
 
     let repository: IOSSourceRepository
     let onIPAReady: () -> Void
 
     var body: some View {
-        List(repository.apps) { app in
+        let query = searchText.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        let filteredApps = repository.apps.filter { app in
+            matchesTVOSSearch(
+                query,
+                fields: [
+                    app.name,
+                    app.bundleIdentifier,
+                    app.developerName ?? ""
+                ]
+            )
+        }
+
+        List(filteredApps) { app in
             VStack(alignment: .leading, spacing: 5) {
                 Text(app.name)
                     .font(.headline)
@@ -330,7 +451,19 @@ private struct TVOSSourceAppsView: View {
             }
             .padding(.vertical, 5)
         }
+        .overlay {
+            if filteredApps.isEmpty && !query.isEmpty {
+                Text("No matching apps.")
+                    .foregroundStyle(.secondary)
+                    .allowsHitTesting(false)
+            }
+        }
         .navigationTitle(repository.name)
+        .searchable(
+            text: $searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search apps"
+        )
         .alert(
             "Download Error",
             isPresented: Binding(
@@ -393,4 +526,27 @@ private struct TVOSSourceAppsView: View {
             downloadError = error.localizedDescription
         }
     }
+}
+
+
+private func matchesTVOSSearch(
+    _ query: String,
+    fields: [String]
+) -> Bool {
+    query.isEmpty || fields.contains {
+        $0.localizedStandardContains(query)
+    }
+}
+
+private func tvOSRepositoryHTTPSURL(
+    _ text: String?
+) -> URL? {
+    guard let text,
+          let url = URL(string: text),
+          url.scheme?.lowercased() == "https",
+          url.host != nil else {
+        return nil
+    }
+
+    return url
 }

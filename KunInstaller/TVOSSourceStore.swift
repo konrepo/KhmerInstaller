@@ -106,7 +106,7 @@ final class TVOSSourceStore: ObservableObject {
 
         guard let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode),
-              data.count <= 10_000_000 else {
+              data.count <= 50_000_000 else {
             throw URLError(.badServerResponse)
         }
 

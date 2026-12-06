@@ -47,7 +47,7 @@ struct IOSSourcesView: View {
                                     }
                                 }
                                 .frame(width: 100, height: 60)
-                                .background(.quaternary)
+                                .background(Color.clear)
                                 .clipShape(
                                     RoundedRectangle(cornerRadius: 10)
                                 )
